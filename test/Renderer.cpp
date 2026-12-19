@@ -542,4 +542,61 @@ TEST_F(RenderSystemTest, SceneRenderResetsTextureMatrices)
     glActiveTexture(GL_TEXTURE0);
 }
 
+constexpr RenderStateFlags CameraLightingRenderFlags = RENDER_DEPTHTEST | RENDER_MASKCOLOUR |
+    RENDER_DEPTHWRITE | RENDER_ALPHATEST | RENDER_BLEND | RENDER_CULLFACE | RENDER_OFFSETLINE |
+    RENDER_VERTEX_COLOUR | RENDER_FILL | RENDER_LIGHTING | RENDER_TEXTURE_2D | RENDER_TEXTURE_CUBEMAP |
+    RENDER_SMOOTH | RENDER_SCALED | RENDER_BUMP | RENDER_PROGRAM;
+
+TEST_F(RenderSystemTest, LitSceneRendersLightInteractions)
+{
+    ASSERT_TRUE(GlobalRenderSystem().shaderProgramsAvailable());
+    GlobalRenderSystem().setShaderProgram(RenderSystem::SHADER_PROGRAM_INTERACTION);
+
+    auto worldspawn = GlobalMapModule().findOrInsertWorldspawn();
+    auto brush = algorithm::createCubicBrush(worldspawn, Vector3(0, 0, 0), "textures/numbers/1");
+
+    Light light;
+    GlobalMapModule().getRoot()->addChildNode(light.node);
+    light.entity->setKeyValue("origin", "0 0 64");
+    light.entity->setKeyValue("light_radius", "320 320 320");
+
+    render::View view(true);
+    algorithm::constructCameraView(view, brush->worldAABB(), Vector3(0, 0, -1), Vector3(-90, 0, 0));
+
+    render::CamRenderer::HighlightShaders shaders;
+    render::CamRenderer renderer(view, shaders);
+
+    GlobalRenderSystem().startFrame();
+    renderer.prepare();
+    render::RenderableCollectionWalker::CollectRenderablesInScene(renderer, view);
+    auto result = GlobalRenderSystem().renderLitScene(CameraLightingRenderFlags, view);
+    renderer.cleanup();
+    GlobalRenderSystem().endFrame();
+
+    ASSERT_TRUE(result);
+    EXPECT_EQ(result->toString().find("|Int=0|"), std::string::npos) << result->toString();
 }
+
+TEST_F(RenderSystemTest, FullBrightSceneRendersNullModel)
+{
+    auto funcEmitter = GlobalEntityModule().createEntityFromSelection("func_emitter", Vector3(0, 0, 0));
+    scene::addNodeToContainer(funcEmitter, GlobalMapModule().getRoot());
+
+    render::View view(true);
+    algorithm::constructCameraView(view, funcEmitter->worldAABB(), Vector3(0, 0, -1), Vector3(-90, 0, 0));
+
+    render::CamRenderer::HighlightShaders shaders;
+    render::CamRenderer renderer(view, shaders);
+
+    GlobalRenderSystem().startFrame();
+    renderer.prepare();
+    render::RenderableCollectionWalker::CollectRenderablesInScene(renderer, view);
+    auto result = GlobalRenderSystem().renderFullBrightScene(RenderViewType::Camera, CameraTexturedRenderFlags, view);
+    renderer.cleanup();
+    GlobalRenderSystem().endFrame();
+
+    ASSERT_TRUE(result);
+}
+
+}
+

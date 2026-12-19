@@ -55,6 +55,12 @@ ArchiveFilePtr DirectoryArchive::openFile(const std::string& name)
 	UnixPath path(_root);
 	path.push_filename(resolveCase(name));
 
+	std::error_code ec;
+	if (fs::is_directory(std::string(path), ec))
+	{
+		return ArchiveFilePtr();
+	}
+
 	std::shared_ptr<archive::DirectoryArchiveFile> file = 
 		std::make_shared<archive::DirectoryArchiveFile>(name, path);
 

@@ -65,7 +65,9 @@ TEST(DefBlockSyntaxTokeniser, SingleTokens)
     expectSingleToken("test", parser::DefSyntaxToken::Type::Token, "test");
     expectSingleToken("textures/common", parser::DefSyntaxToken::Type::Token, "textures/common");
     expectSingleToken("m/is/leading*/token/", parser::DefSyntaxToken::Type::Token, "m/is/leading*/token/");
-    
+    expectSingleToken("/textures/common", parser::DefSyntaxToken::Type::Token, "/textures/common");
+    expectSingleToken("/", parser::DefSyntaxToken::Type::Token, "/");
+
     expectSingleToken("// EOL comment ", parser::DefSyntaxToken::Type::EolComment, "// EOL comment ");
     expectSingleToken("//", parser::DefSyntaxToken::Type::EolComment, "//");
     expectSingleToken("//EOLcomment", parser::DefSyntaxToken::Type::EolComment, "//EOLcomment");

@@ -66,6 +66,11 @@ void FaceNode::revertTransformation()
 
 void FaceNode::transform(const Matrix3& transform)
 {
+    if (_face.getWinding().size() < 3)
+    {
+        return;
+    }
+
     for (auto& vertex : _face.getWinding())
     {
         vertex.texcoord = transform * vertex.texcoord;

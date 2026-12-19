@@ -9,6 +9,7 @@
 #include "parser/DefBlockSyntaxParser.h"
 #include "string/case_conv.h"
 #include "testutil/TemporaryFile.h"
+#include <limits>
 
 namespace test
 {
@@ -570,6 +571,18 @@ TEST_F(ParticlesTest, AcquireParticleNode)
 {
     EXPECT_TRUE(GlobalParticlesManager().createParticleNode("firefly_blue_in_pk4.prt"));
     EXPECT_TRUE(GlobalParticlesManager().createParticleNode("firefly_blue_in_pk4"));
+}
+
+TEST_F(ParticlesTest, StageCycleWithUnrepresentableDurationIsClamped)
+{
+    auto def = GlobalParticlesManager().findOrInsertParticleDef("stage_cycle_overflow");
+    const auto& stage = def->getStage(def->addParticleStage());
+
+    stage->setDuration(std::numeric_limits<float>::infinity());
+    EXPECT_EQ(stage->getCycleMsec(), 1000000000);
+
+    stage->setDuration(std::numeric_limits<float>::quiet_NaN());
+    EXPECT_EQ(stage->getCycleMsec(), 0);
 }
 
 }

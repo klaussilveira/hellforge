@@ -5,6 +5,8 @@
 #include "iparticles.h"
 
 #include <iostream>
+#include <algorithm>
+#include <cmath>
 #include "parser/DefTokeniser.h"
 
 #include "ParticleParameter.h"
@@ -94,7 +96,8 @@ private:
 
     void recalculateCycleMsec()
     {
-        _cycleMsec = static_cast<int>((_duration + _deadTime) * 1000);
+        float cycleMsec = std::clamp((_duration + _deadTime) * 1000, -1e9f, 1e9f);
+        _cycleMsec = std::isnan(cycleMsec) ? 0 : static_cast<int>(cycleMsec);
     }
 
     // Clamps the given float to the range [0..1]

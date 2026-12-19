@@ -445,7 +445,18 @@ void PrefabSelector::onSelectionChanged(wxutil::FileSystemView::SelectionChanged
         RKEY_MAP_SUPPRESS_LOAD_STATUS_DIALOG, true
     );
 
-    if (_mapResource->load())
+    bool loaded = false;
+
+    try
+    {
+        loaded = _mapResource->load();
+    }
+    catch (const IMapResource::OperationException& ex)
+    {
+        rWarning() << ex.what() << std::endl;
+    }
+
+    if (loaded)
     {
         // Get the node from the resource
         const auto& root = _mapResource->getRootNode();

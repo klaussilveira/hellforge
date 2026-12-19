@@ -976,4 +976,25 @@ TEST_F(TextureManipulationTest, RotateFuncStaticBrush90)
     }
 }
 
+TEST_F(TextureManipulationTest, RotateAndFlipBrushWithEmptyFaceWinding)
+{
+    auto worldspawn = GlobalMapModule().findOrInsertWorldspawn();
+    auto brushNode = algorithm::createCubicBrush(worldspawn, { 0, 0, 0 }, "textures/numbers/1");
+    auto& brush = *Node_getIBrush(brushNode);
+
+    brush.addFace(Plane3(+1, 0, 0, 128));
+    brush.evaluateBRep();
+
+    auto& emptyFace = brush.getFace(brush.getNumFaces() - 1);
+    EXPECT_TRUE(emptyFace.getWinding().empty());
+
+    GlobalSelectionSystem().setSelectedAll(false);
+    Node_setSelected(brushNode, true);
+
+    GlobalCommandSystem().executeCommand("TexRotate", cmd::Argument(1));
+    GlobalCommandSystem().executeCommand("FlipTextureX");
+
+    EXPECT_TRUE(emptyFace.getWinding().empty());
+}
+
 }

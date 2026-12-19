@@ -335,6 +335,8 @@ void CamWnd::constructGUIComponents()
 
 CamWnd::~CamWnd()
 {
+    GlobalEventManager().unregisterToolItem("ToggleShadowMapping", getToolBarToolByLabel(_camToolbar, "shadowBtn"));
+
     if (panelIsActive())
     {
         disconnectEventHandlers();

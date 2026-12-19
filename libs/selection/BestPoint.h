@@ -181,6 +181,11 @@ public:
 
   static std::size_t apply(const_iterator first, const_iterator last, iterator out, std::size_t index)
   {
+    if (first == last)
+    {
+      return 0;
+    }
+
     const_iterator next = first, i = last - 1;
     iterator tmp(out);
     bool b0 = ClipPlane::compare(*i, index);

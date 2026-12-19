@@ -292,7 +292,15 @@ void MapExporter::finishScene()
     if (_sendProgressMessages)
     {
         FileOperation finishedMsg(FileOperation::Type::Export, FileOperation::Finished, _totalNodeCount > 0);
-        GlobalRadiantCore().getMessageBus().sendMessage(finishedMsg);
+
+        try
+        {
+            GlobalRadiantCore().getMessageBus().sendMessage(finishedMsg);
+        }
+        catch (const FileOperation::OperationCancelled&)
+        {
+            rMessage() << "Map export already finished, ignoring cancellation" << std::endl;
+        }
     }
 }
 

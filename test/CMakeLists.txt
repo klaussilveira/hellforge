@@ -44,12 +44,14 @@ add_executable(drtest
                HeadlessOpenGLContext.cpp
                ImageLoading.cpp
                KeyCode.cpp
+               KeyEventFilter.cpp
                LayerManipulation.cpp
                MapExport.cpp
                MapMerging.cpp
                MapSavingLoading.cpp
                MaterialExport.cpp
                Materials.cpp
+               math/Hash.cpp
                math/Matrix3.cpp
                math/Matrix4.cpp
                math/Plane3.cpp

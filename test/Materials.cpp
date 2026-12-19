@@ -1974,6 +1974,16 @@ TEST_F(MaterialsTest, ShaderExpressionEvaluation)
     }
 }
 
+TEST_F(MaterialsTest, ShaderExpressionOutOfRangeShaderParmIsRejected)
+{
+    EXPECT_FALSE(GlobalMaterialManager().createShaderExpressionFromString("parm99"));
+}
+
+TEST_F(MaterialsTest, ShaderExpressionOutOfRangeGlobalParmIsRejected)
+{
+    EXPECT_FALSE(GlobalMaterialManager().createShaderExpressionFromString("global99"));
+}
+
 TEST_F(MaterialsTest, UpdateFromValidSourceText)
 {
     auto material = GlobalMaterialManager().getMaterial("textures/exporttest/empty");

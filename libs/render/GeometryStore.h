@@ -261,7 +261,7 @@ public:
         {
             nullptr,                            // VBO buffer start
             current.vertices.getBufferStart(),  // client buffer start
-            static_cast<unsigned int*>(nullptr) + indexOffset,  // pointer to first index
+            reinterpret_cast<const unsigned int*>(indexOffset * sizeof(unsigned int)),  // pointer to first index
             current.indices.getBufferStart() + indexOffset,     // pointer to first index in client memory
             current.indices.getNumUsedElements(indexSlot), // index count of the given geometry
             current.vertices.getOffset(vertexSlot) // offset to the first vertex

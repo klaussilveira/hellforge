@@ -303,7 +303,7 @@ private:
             }
             else
             {
-                throw new parser::ParseException("Shaderparm index out of bounds");
+                throw parser::ParseException("Shaderparm index out of bounds");
             }
         }
         else if (string::istarts_with(token, "global"))
@@ -319,7 +319,7 @@ private:
             }
             else
             {
-                throw new parser::ParseException("Shaderparm index out of bounds");
+                throw parser::ParseException("Shaderparm index out of bounds");
             }
         }
         else if (token == "time")

@@ -18,6 +18,7 @@
 #include "render/View.h"
 #include "render/CameraView.h"
 #include "selection/SelectionVolume.h"
+#include "selection/BestPoint.h"
 #include "Rectangle.h"
 #include "Transformable.h"
 #include "algorithm/View.h"
@@ -29,6 +30,16 @@ namespace test
 {
 
 using SelectionTest = RadiantTest;
+
+TEST(SelectionClippingTest, TriangleOutsideViewIsClippedAway)
+{
+    Vector4 clipped[9];
+
+    auto count = clipTriangle(Matrix4::getIdentity(),
+        Vector3(5, 5, 0), Vector3(6, 5, 0), Vector3(5, 6, 0), clipped);
+
+    EXPECT_EQ(count, 0);
+}
 
 void expectNodeSelectionStatus(const std::vector<scene::INodePtr>& shouldBeSelected,
     const std::vector<scene::INodePtr>& shouldBeUnselected)

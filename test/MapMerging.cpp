@@ -813,6 +813,19 @@ TEST_F(MapMergeTest, DeactivatedChangePrimitiveActions)
 }
 
 // Start and finish the merge operation through the map module interface
+TEST_F(MapMergeTest, SwitchEditModeWithoutRenderSystem)
+{
+    GlobalCommandSystem().executeCommand("OpenMap", cmd::Argument("maps/fingerprinting.mapx"));
+
+    GlobalMapModule().getRoot()->setRenderSystem(RenderSystemPtr());
+
+    GlobalMapModule().setEditMode(IMap::EditMode::Merge);
+    EXPECT_EQ(GlobalMapModule().getEditMode(), IMap::EditMode::Merge);
+
+    GlobalCommandSystem().executeCommand("AbortMergeOperation");
+    EXPECT_EQ(GlobalMapModule().getEditMode(), IMap::EditMode::Normal);
+}
+
 TEST_F(MapMergeTest, StartAndFinishMergeOperation)
 {
     GlobalCommandSystem().executeCommand("OpenMap", cmd::Argument("maps/fingerprinting.mapx"));

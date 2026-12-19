@@ -51,7 +51,7 @@ class LightNode :
     scene::TransformedCopy<Projected<Vector3>> _projVectors;
 
     // Projected light use flags
-    Projected<bool> _projUseFlags;
+    Projected<bool> _projUseFlags{};
 
     mutable AABB m_doom3AABB;
     mutable Matrix4 m_doom3Rotation;

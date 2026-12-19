@@ -255,6 +255,12 @@ TEST_F(VfsTest, CaseInsensitivePhysicalFileLookup)
     EXPECT_FALSE(GlobalFileSystem().openFile("textures/b_1024x512.tga"));
 }
 
+TEST_F(VfsTest, OpenFileRejectsDirectories)
+{
+    EXPECT_FALSE(GlobalFileSystem().openFile("textures"));
+    EXPECT_FALSE(GlobalFileSystem().openFile(std::string("textures/\0a_1024x512.tga", 24)));
+}
+
 TEST_F(VfsTest, OpenFileWithBackslashes)
 {
     EXPECT_TRUE(GlobalFileSystem().openFile("textures\\a_1024x512.tga"));

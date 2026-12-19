@@ -45,7 +45,15 @@ MapImporter::~MapImporter()
 {
 	// Send the final finished message to give the UI a chance to close progress dialogs
 	FileOperation finishedMsg(FileOperation::Type::Import, FileOperation::Finished, _fileSize > 0);
-	GlobalRadiantCore().getMessageBus().sendMessage(finishedMsg);
+
+	try
+	{
+		GlobalRadiantCore().getMessageBus().sendMessage(finishedMsg);
+	}
+	catch (const FileOperation::OperationCancelled&)
+	{
+		rMessage() << "Map import already finished, ignoring cancellation" << std::endl;
+	}
 }
 
 const scene::IMapRootNodePtr& MapImporter::getRootNode() const

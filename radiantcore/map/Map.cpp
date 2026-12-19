@@ -679,7 +679,7 @@ void Map::setEditMode(EditMode mode)
         GlobalSelectionSystem().setSelectedAll(false);
         GlobalSelectionSystem().setSelectionMode(selection::SelectionMode::MergeAction);
 
-        if (getRoot())
+        if (getRoot() && getRoot()->getRenderSystem())
         {
             getRoot()->getRenderSystem()->setMergeModeEnabled(true);
         }
@@ -688,7 +688,7 @@ void Map::setEditMode(EditMode mode)
     {
         GlobalSelectionSystem().setSelectionMode(selection::SelectionMode::Primitive);
 
-        if (getRoot())
+        if (getRoot() && getRoot()->getRenderSystem())
         {
             getRoot()->getRenderSystem()->setMergeModeEnabled(false);
         }

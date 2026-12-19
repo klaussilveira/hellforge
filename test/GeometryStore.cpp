@@ -67,6 +67,22 @@ inline void verifyAllAllocations(render::IGeometryStore& store, const std::vecto
 
 }
 
+TEST(GeometryStore, BufferAddressesOfLaterSlotUseIndexOffset)
+{
+    render::GeometryStore store(TestSyncObjectProvider::Instance(), _testBufferObjectProvider);
+
+    auto firstSlot = store.allocateSlot(10, 12);
+    auto secondSlot = store.allocateSlot(10, 12);
+
+    auto firstAddresses = store.getBufferAddresses(firstSlot);
+    auto secondAddresses = store.getBufferAddresses(secondSlot);
+
+    auto indexOffset = secondAddresses.clientFirstIndex - firstAddresses.clientFirstIndex;
+    EXPECT_GT(indexOffset, 0);
+    EXPECT_EQ(reinterpret_cast<std::uintptr_t>(secondAddresses.firstIndex) - reinterpret_cast<std::uintptr_t>(firstAddresses.firstIndex),
+        indexOffset * sizeof(unsigned int));
+}
+
 TEST(GeometryStore, AllocateAndDeallocate)
 {
     render::GeometryStore store(TestSyncObjectProvider::Instance(), _testBufferObjectProvider);

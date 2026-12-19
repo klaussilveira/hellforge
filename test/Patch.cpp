@@ -247,4 +247,45 @@ TEST_F(PatchTest, CapPatch)
     }
 }
 
+TEST_F(PatchTest, SetDimsRoundsEvenSizesDownToOdd)
+{
+    auto patchNode = GlobalPatchModule().createPatch(patch::PatchDefType::Def2);
+    auto patch = Node_getIPatch(patchNode);
+
+    patch->setDims(4, 6);
+
+    EXPECT_EQ(patch->getWidth(), 3);
+    EXPECT_EQ(patch->getHeight(), 5);
+}
+
+TEST_F(PatchTest, AdaptiveTesselationOfExtremeCurveIsBounded)
+{
+    auto worldspawn = GlobalMapModule().findOrInsertWorldspawn();
+    auto patchNode = algorithm::createPatchFromBounds(worldspawn, AABB({ 0, 0, 0 }, { 32, 32, 0 }));
+    auto patch = Node_getIPatch(patchNode);
+
+    patch->ctrlAt(1, 1).vertex.z() = 7777777196.0;
+    patch->controlPointsChanged();
+
+    auto mesh = patch->getTesselatedPatchMesh();
+
+    EXPECT_LE(mesh.width, 65);
+    EXPECT_LE(mesh.height, 65);
+}
+
+TEST_F(PatchTest, FixedTesselationIsCappedButKeepsStoredSubdivisions)
+{
+    auto worldspawn = GlobalMapModule().findOrInsertWorldspawn();
+    auto patchNode = algorithm::createPatchFromBounds(worldspawn, AABB({ 0, 0, 0 }, { 32, 32, 0 }));
+    auto patch = Node_getIPatch(patchNode);
+
+    patch->setFixedSubdivisions(true, Subdivisions(1000, 1000));
+
+    auto mesh = patch->getTesselatedPatchMesh();
+
+    EXPECT_EQ(mesh.width, 65);
+    EXPECT_EQ(mesh.height, 65);
+    EXPECT_EQ(patch->getSubdivisions(), Subdivisions(1000, 1000));
+}
+
 }

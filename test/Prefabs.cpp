@@ -1,6 +1,7 @@
 #include "RadiantTest.h"
 
 #include "icommandsystem.h"
+#include "imapresource.h"
 #include "ispeakernode.h"
 #include "ilightnode.h"
 #include "ibrush.h"
@@ -24,6 +25,15 @@ protected:
                                              {prefabPath.string(), Vector3(0, 0, 0), 1});
     }
 };
+
+TEST_F(PrefabTest, LoadingUnreadablePrefabThrows)
+{
+    fs::path prefabPath = _context.getTemporaryDataPath();
+    prefabPath /= "missing_prefab.pfb";
+
+    auto resource = GlobalMapResourceManager().createFromPath(prefabPath.string());
+    EXPECT_THROW(resource->load(), IMapResource::OperationException);
+}
 
 TEST_F(PrefabTest, LoadPrefabAt)
 {

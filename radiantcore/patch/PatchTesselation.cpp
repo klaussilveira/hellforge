@@ -1,6 +1,8 @@
 #include "PatchTesselation.h"
 
 #include "Patch.h"
+#include <vector>
+#include <algorithm>
 
 void PatchTesselation::clear()
 {
@@ -498,6 +500,7 @@ void PatchTesselation::subdivideMesh()
 {
 	static const float DEFAULT_CURVE_MAX_ERROR = 4.0f;
 	static const float DEFAULT_CURVE_MAX_LENGTH = -1.0f;
+	static const std::size_t MAX_SUBDIVISION_DEPTH = 5;
 
 	Vector3 prevxyz, nextxyz, midxyz;
 	MeshVertex prev, next, mid;
@@ -508,10 +511,17 @@ void PatchTesselation::subdivideMesh()
 
 	expandMesh();
 
+	std::vector<std::size_t> spanDepth((width - 1) / 2, 0);
+
 	// horizontal subdivisions
 	for (std::size_t j = 0; j + 2 < width; j += 2)
 	{
 		std::size_t i;
+
+		if (spanDepth[j / 2] >= MAX_SUBDIVISION_DEPTH)
+		{
+			continue;
+		}
 
 		// check subdivided midpoints against control points
 		for (i = 0; i < height; i++)
@@ -551,6 +561,10 @@ void PatchTesselation::subdivideMesh()
 			resizeExpandedMesh(_maxHeight, _maxWidth + 4);
 		}
 
+		auto depth = spanDepth[j / 2] + 1;
+		spanDepth[j / 2] = depth;
+		spanDepth.insert(spanDepth.begin() + j / 2, depth);
+
 		// insert two columns and replace the peak
 		width += 2;
 
@@ -573,10 +587,17 @@ void PatchTesselation::subdivideMesh()
 		j -= 2;
 	}
 
+	spanDepth.assign((height - 1) / 2, 0);
+
 	// vertical subdivisions
 	for (std::size_t j = 0; j + 2 < height; j += 2)
 	{
 		std::size_t i;
+
+		if (spanDepth[j / 2] >= MAX_SUBDIVISION_DEPTH)
+		{
+			continue;
+		}
 
 		// check subdivided midpoints against control points
 		for (i = 0; i < width; i++)
@@ -615,6 +636,10 @@ void PatchTesselation::subdivideMesh()
 		{
 			resizeExpandedMesh(_maxHeight + 4, _maxWidth);
 		}
+
+		auto depth = spanDepth[j / 2] + 1;
+		spanDepth[j / 2] = depth;
+		spanDepth.insert(spanDepth.begin() + j / 2, depth);
 
 		// insert two columns and replace the peak
 		height += 2;
@@ -862,7 +887,7 @@ void PatchTesselation::generate(std::size_t patchWidth, std::size_t patchHeight,
 
 	if (subdivionsFixed)
 	{
-		subdivideMeshFixed(subdivs.x(), subdivs.y());
+		subdivideMeshFixed(std::min<std::size_t>(subdivs.x(), 64), std::min<std::size_t>(subdivs.y(), 64));
 	}
 	else
 	{

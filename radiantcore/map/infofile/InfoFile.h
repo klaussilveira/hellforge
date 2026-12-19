@@ -25,7 +25,7 @@ private:
 	bool _isValid;
 
 	// Import root node
-	const scene::IMapRootNodePtr& _root;
+	const scene::IMapRootNodePtr _root;
 
 	// Index to Node mapping
 	const NodeIndexMap& _nodeMap;

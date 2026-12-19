@@ -254,6 +254,63 @@ TEST_F(MapLoadingTest, openMapFromAbsolutePath)
     EXPECT_EQ(GlobalMapModule().getMapName(), temporaryMap.string());
 }
 
+TEST_F(MapLoadingTest, loadMapxWithOutOfRangePatchControlVertexFails)
+{
+    auto contents = algorithm::loadFileToString(_context.getTestProjectPath() + "maps/fingerprinting.mapx");
+
+    auto position = contents.find(R"(<controlVertex row="2" column="2")");
+    ASSERT_NE(position, std::string::npos);
+    contents.replace(position, std::string(R"(<controlVertex row="2")").length(), R"(<controlVertex row="7")");
+
+    fs::path mapPath = _context.getTemporaryDataPath();
+    mapPath /= "patch_vertex_out_of_range.mapx";
+    TemporaryFile tempFile(mapPath.string(), contents);
+
+    auto resource = GlobalMapResourceManager().createFromPath(mapPath.string());
+    EXPECT_THROW(resource->load(), IMapResource::OperationException);
+}
+
+TEST_F(MapLoadingTest, loadMapWhenListenerCancelsOnFinish)
+{
+    auto listener = GlobalRadiantCore().getMessageBus().addListener(
+        radiant::IMessage::Type::MapFileOperation,
+        radiant::TypeListener<map::FileOperation>([&](map::FileOperation& msg)
+    {
+        if (msg.getMessageType() == map::FileOperation::Finished)
+        {
+            msg.cancelOperation();
+        }
+    }));
+
+    auto resource = GlobalMapResourceManager().createFromPath(_context.getTestProjectPath() + "maps/fingerprinting.mapx");
+    EXPECT_TRUE(resource->load());
+
+    GlobalRadiantCore().getMessageBus().removeListener(listener);
+}
+
+TEST_F(MapSavingTest, saveMapWhenListenerCancelsOnFinish)
+{
+    algorithm::createCubicBrush(GlobalMapModule().findOrInsertWorldspawn());
+
+    auto listener = GlobalRadiantCore().getMessageBus().addListener(
+        radiant::IMessage::Type::MapFileOperation,
+        radiant::TypeListener<map::FileOperation>([&](map::FileOperation& msg)
+    {
+        if (msg.getMessageType() == map::FileOperation::Finished)
+        {
+            msg.cancelOperation();
+        }
+    }));
+
+    fs::path mapPath = _context.getTemporaryDataPath();
+    mapPath /= "cancel_on_finish.map";
+    GlobalCommandSystem().executeCommand("SaveMapCopyAs", mapPath.string());
+
+    GlobalRadiantCore().getMessageBus().removeListener(listener);
+
+    EXPECT_TRUE(fs::exists(mapPath));
+}
+
 TEST_F(MapLoadingTest, openMapFromModRelativePath)
 {
     std::string modRelativePath = "maps/altar.map";

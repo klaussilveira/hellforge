@@ -128,7 +128,7 @@ void Patch::setDims(std::size_t w, std::size_t h)
     w = MIN_PATCH_WIDTH;
 
   if((h%2)==0)
-    _height -= 1;
+    h -= 1;
   ASSERT_MESSAGE(h <= MAX_PATCH_HEIGHT, "patch too tall");
   if(h > MAX_PATCH_HEIGHT)
     h = MAX_PATCH_HEIGHT;

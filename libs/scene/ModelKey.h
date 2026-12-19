@@ -24,7 +24,7 @@ private:
 		scene::INodePtr node;
 		std::string path;
         std::string explicitSkin;
-        bool modelDefMonitored;
+        bool modelDefMonitored = false;
 	};
 
 	ModelNodeAndPath _model;

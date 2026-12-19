@@ -56,6 +56,7 @@ TEST_F(CommandSystemTest, ConstructVectorArg)
     cmd::Argument v2Arg(Vector2(123, -8.6));
     EXPECT_EQ(v2Arg.getType(), cmd::ARGTYPE_VECTOR2);
     EXPECT_EQ(v2Arg.getVector2(), Vector2(123, -8.6));
+    EXPECT_EQ(v2Arg.getString(), std::to_string(123.0) + " " + std::to_string(-8.6));
 
     // Vector3
     cmd::Argument v3Arg(Vector3(-18, 0.56, 1.25));

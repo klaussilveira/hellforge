@@ -63,7 +63,7 @@ private:
 
         IObjectRenderer& _objectRenderer;
         const Vector3& _worldLightOrigin;
-        const Vector3& _viewer;
+        const Vector3 _viewer;
 
         const InteractionPass::Stage* _bump;
         const InteractionPass::Stage* _diffuse;

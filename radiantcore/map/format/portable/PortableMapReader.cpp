@@ -344,6 +344,11 @@ void PortableMapReader::readPatch(const xml::Node& patchTag, const scene::INodeP
 		std::size_t row = string::convert<std::size_t>(vertexTag.getAttributeValue(ATTR_PATCH_CONTROL_VERTEX_ROW));
 		std::size_t col = string::convert<std::size_t>(vertexTag.getAttributeValue(ATTR_PATCH_CONTROL_VERTEX_COL));
 
+		if (row >= patch.getHeight() || col >= patch.getWidth())
+		{
+			throw FailureException("Patch control vertex index out of range");
+		}
+
 		auto& ctrl = patch.ctrlAt(row, col);
 
 		ctrl.vertex[0] = string::to_float(vertexTag.getAttributeValue(ATTR_PATCH_CONTROL_VERTEX_X));

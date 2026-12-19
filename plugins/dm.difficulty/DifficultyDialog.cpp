@@ -105,6 +105,11 @@ void DifficultyDialog::editCurrentDifficultyName()
     // name to edit
     int curDiffLevel = _notebook->GetSelection(); // assume tabs numbered from 0
 
+    if (curDiffLevel == wxNOT_FOUND)
+    {
+        return;
+    }
+
     try
     {
         std::string oldName = _notebook->GetPageText(curDiffLevel).ToStdString();

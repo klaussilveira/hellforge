@@ -97,7 +97,7 @@ public:
 
     // Vector2 => Argument constructor
     Argument(const Vector2& v) :
-        _strValue(string::to_string(v[0]) + " " + string::to_string(v[1]) + " " + string::to_string(v[2])),
+        _strValue(string::to_string(v[0]) + " " + string::to_string(v[1])),
         _doubleValue(v.getLength()),
         _intValue(static_cast<int>(v.getLength())),
         _vector3Value(v[0], v[1], 0),

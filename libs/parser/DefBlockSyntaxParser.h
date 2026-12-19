@@ -500,6 +500,10 @@ public:
                             continue;
                         }
                     }
+
+                    tok.type = DefSyntaxToken::Type::Token;
+                    state = State::Token;
+                    continue;
                 }
                  
                 tok.type = DefSyntaxToken::Type::Token;

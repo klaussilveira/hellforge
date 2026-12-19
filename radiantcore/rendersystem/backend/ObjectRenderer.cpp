@@ -5,6 +5,8 @@
 #include "math/Matrix4.h"
 #include "render/RenderVertex.h"
 
+#include <cstddef>
+
 namespace render
 {
 
@@ -27,19 +29,17 @@ void ObjectRenderer::submitObject(IRenderableObject& object)
 
 void ObjectRenderer::initAttributePointers()
 {
-    const RenderVertex* bufferStart = nullptr;
+    glVertexPointer(3, GL_FLOAT, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, vertex)));
+    glColorPointer(4, GL_FLOAT, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, colour)));
+    glTexCoordPointer(2, GL_FLOAT, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, texcoord)));
+    glNormalPointer(GL_FLOAT, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, normal)));
 
-    glVertexPointer(3, GL_FLOAT, sizeof(RenderVertex), &bufferStart->vertex);
-    glColorPointer(4, GL_FLOAT, sizeof(RenderVertex), &bufferStart->colour);
-    glTexCoordPointer(2, GL_FLOAT, sizeof(RenderVertex), &bufferStart->texcoord);
-    glNormalPointer(GL_FLOAT, sizeof(RenderVertex), &bufferStart->normal);
-
-    glVertexAttribPointer(GLProgramAttribute::Position, 3, GL_FLOAT, 0, sizeof(RenderVertex), &bufferStart->vertex);
-    glVertexAttribPointer(GLProgramAttribute::Normal, 3, GL_FLOAT, 0, sizeof(RenderVertex), &bufferStart->normal);
-    glVertexAttribPointer(GLProgramAttribute::TexCoord, 2, GL_FLOAT, 0, sizeof(RenderVertex), &bufferStart->texcoord);
-    glVertexAttribPointer(GLProgramAttribute::Tangent, 3, GL_FLOAT, 0, sizeof(RenderVertex), &bufferStart->tangent);
-    glVertexAttribPointer(GLProgramAttribute::Bitangent, 3, GL_FLOAT, 0, sizeof(RenderVertex), &bufferStart->bitangent);
-    glVertexAttribPointer(GLProgramAttribute::Colour, 4, GL_FLOAT, 0, sizeof(RenderVertex), &bufferStart->colour);
+    glVertexAttribPointer(GLProgramAttribute::Position, 3, GL_FLOAT, 0, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, vertex)));
+    glVertexAttribPointer(GLProgramAttribute::Normal, 3, GL_FLOAT, 0, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, normal)));
+    glVertexAttribPointer(GLProgramAttribute::TexCoord, 2, GL_FLOAT, 0, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, texcoord)));
+    glVertexAttribPointer(GLProgramAttribute::Tangent, 3, GL_FLOAT, 0, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, tangent)));
+    glVertexAttribPointer(GLProgramAttribute::Bitangent, 3, GL_FLOAT, 0, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, bitangent)));
+    glVertexAttribPointer(GLProgramAttribute::Colour, 4, GL_FLOAT, 0, sizeof(RenderVertex), reinterpret_cast<const void*>(offsetof(RenderVertex, colour)));
 }
 
 void ObjectRenderer::submitGeometry(IGeometryStore::Slot slot, GLenum primitiveMode)

@@ -10,7 +10,7 @@ class IndexedBoxSurface final :
     public IIndexedModelSurface
 {
 private:
-    const AABB& _bounds;
+    const AABB _bounds;
     const Matrix4& _orientation;
 
     std::vector<MeshVertex> _vertices;

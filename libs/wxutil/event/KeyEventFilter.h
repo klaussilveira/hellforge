@@ -35,6 +35,8 @@ private:
     // to prevent it from reaching keyUp-triggered shortcuts
     bool _consumeNextKeyUp = false;
 
+    std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
+
 public:
     // Construct the filter with a keycode to observer and a callback
     // function that is invoked when the keycode occurs
@@ -47,6 +49,7 @@ public:
 
     virtual ~KeyEventFilter()
     {
+        *_alive = false;
         wxEvtHandler::RemoveFilter(this);
     }
 
@@ -58,13 +61,18 @@ public:
             static_cast<wxKeyEvent&>(event).GetKeyCode() == _keyCodeToCapture)
         {
             Result result = Result::KeyProcessed;
+            auto alive = _alive;
+            auto callback = _callback;
 
-            if (_callback)
+            if (callback)
             {
-                result = _callback();
+                result = callback();
             }
 
-            _consumeNextKeyUp = (result == Result::KeyProcessed);
+            if (*alive)
+            {
+                _consumeNextKeyUp = (result == Result::KeyProcessed);
+            }
 
             // Stop propagation if the key was processed
             return result == Result::KeyProcessed ? Event_Processed : Event_Skip;
