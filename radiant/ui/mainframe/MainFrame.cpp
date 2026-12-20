@@ -15,12 +15,14 @@
 #include "camera/CameraSettings.h"
 
 #include "registry/registry.h"
+#include "command/ExecutionFailure.h"
 #include "ui/iuserinterface.h"
 #include "wxutil/MultiMonitor.h"
 #include "wxutil/sourceview/SourceView.h"
 
 #include "ui/mainframe/ScreenUpdateBlocker.h"
 #include "ui/mainframe/AuiLayout.h"
+#include "ui/mainframe/LayoutManager.h"
 #include "ui/mainframe/TopLevelFrame.h"
 #include "ui/script/ScriptMenu.h"
 #include "ui/script/ScriptPanel.h"
@@ -107,6 +109,17 @@ void MainFrame::initialiseModule(const IApplicationContext& ctx)
         std::bind(&MainFrame::createControl, this, std::placeholders::_1),
         { cmd::ARGTYPE_STRING | cmd::ARGTYPE_OPTIONAL }
     );
+
+    GlobalCommandSystem().addCommand("ApplyLayout",
+        std::bind(&MainFrame::applyLayout, this, std::placeholders::_1),
+        { cmd::ARGTYPE_STRING | cmd::ARGTYPE_OPTIONAL }
+    );
+    GlobalCommandSystem().addCommand("SaveLayout",
+        std::bind(&MainFrame::saveLayout, this, std::placeholders::_1),
+        { cmd::ARGTYPE_STRING | cmd::ARGTYPE_OPTIONAL }
+    );
+    GlobalCommandSystem().addCommand("LayoutManager",
+        std::bind(&MainFrame::showLayoutManager, this, std::placeholders::_1));
 
     GlobalCommandSystem().addCommand("Exit", sigc::mem_fun(this, &MainFrame::exitCmd));
 
@@ -262,6 +275,8 @@ void MainFrame::construct()
     // Restore the saved layout now that all signal listeners have added their controls
     _layout->restoreStateFromRegistry();
 
+    _layoutManager = std::make_unique<LayoutManager>(*_layout);
+
 #ifdef __linux__
     // #4526: In Linux, do another restore after the top level window has been shown
     // After startup, GTK emits onSizeAllocate events which trigger a Layout() sequence
@@ -287,6 +302,8 @@ void MainFrame::removeLayout()
 {
     // Sanity check
     if (!_layout) return;
+
+    _layoutManager.reset();
 
     _layout->deactivate();
     _layout.reset();
@@ -608,6 +625,31 @@ void MainFrame::toggleMainControl(const cmd::ArgumentList& args)
     }
 
     _layout->toggleMainControl(args.at(0).getString());
+}
+
+LayoutManager& MainFrame::getLayoutManager()
+{
+    if (!_layoutManager)
+    {
+        throw cmd::ExecutionFailure(_("The main window has not been constructed yet"));
+    }
+
+    return *_layoutManager;
+}
+
+void MainFrame::applyLayout(const cmd::ArgumentList& args)
+{
+    getLayoutManager().applyLayoutCmd(args);
+}
+
+void MainFrame::saveLayout(const cmd::ArgumentList& args)
+{
+    getLayoutManager().saveLayoutCmd(args);
+}
+
+void MainFrame::showLayoutManager(const cmd::ArgumentList& args)
+{
+    getLayoutManager().showDialogCmd(args);
 }
 
 sigc::signal<void>& MainFrame::signal_MainFrameConstructed()

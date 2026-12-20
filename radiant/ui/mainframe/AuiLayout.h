@@ -1,11 +1,13 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #include "camera/CamWnd.h"
 #include "ui/mainframe/MainFrame.h"
 
 #include "AuiManager.h"
+#include "LayoutDefinition.h"
 #include "PropertyNotebook.h"
 
 namespace ui
@@ -63,6 +65,10 @@ public:
     // Internally used by the AuiManager implementation
     void convertFloatingPaneToPropertyTab(AuiFloatingFrame* floatingWindow);
 
+    void applyLayout(const LayoutDefinition& layout);
+
+    LayoutDefinition captureLayout(const std::string& name);
+
 private:
     // Add a pane to the wxAuiManager and store it in the list
     void addPane(const std::string& controlName, wxWindow* window, const wxAuiPaneInfo& info);
@@ -89,6 +95,13 @@ private:
 
     void convertPaneToPropertyTab(const std::string& paneName);
     void ensureVisibleCenterPane();
+
+    std::vector<PaneInfo> detachDockedPanes();
+    void destroyDetachedPane(const PaneInfo& pane);
+
+    void removePanesOfControl(const std::string& controlName);
+
+    void applyDockSizes(const std::vector<LayoutDockSize>& dockSizes);
 };
 
 } // namespace

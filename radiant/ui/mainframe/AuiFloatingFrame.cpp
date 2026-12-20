@@ -3,6 +3,10 @@
 #include "AuiManager.h"
 #include "PropertyNotebook.h"
 
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
+
 namespace ui
 {
 
@@ -12,6 +16,10 @@ AuiFloatingFrame::AuiFloatingFrame(wxWindow* parent, AuiManager* ownerMgr, Prope
     _notebook(notebook),
     _isMoving(false)
 {
+#ifdef __WXGTK__
+    gtk_window_set_type_hint(GTK_WINDOW(GetHandle()), GDK_WINDOW_TYPE_HINT_UTILITY);
+#endif
+
     Bind(wxEVT_MOVING, &AuiFloatingFrame::onMove, this);
     Bind(wxEVT_MOVE, &AuiFloatingFrame::onMove, this);
 }

@@ -2,13 +2,13 @@
 
 #include <wx/aui/auibook.h>
 #include <list>
+#include <vector>
 
 #include "xmlutil/Node.h"
 #include "wxutil/menu/PopupMenu.h"
 
 namespace ui
 {
-
 class AuiLayout;
 
 /**
@@ -60,6 +60,14 @@ public:
     void restoreState();
     void restoreDefaultState();
 
+    std::vector<std::string> getControlNames();
+
+    std::vector<std::string> getDefaultControlNames();
+
+    std::string getSelectedControlName();
+
+    void arrangePages(const std::vector<std::string>& controlNames, const std::string& selection);
+
     void showDropHint(const wxRect& size);
     void hideDropHint();
 
@@ -73,9 +81,9 @@ public:
 
 private:
     void restoreState(const xml::NodeList& pagesPath);
+    void restorePages(const std::vector<std::string>& controlNames);
 
     std::string getSelectedPageName();
-    std::string getSelectedControlName();
     int findControlIndexByName(const std::string& controlName);
     std::string findControlNameByWindow(wxWindow* window);
     int findImageIndexForControl(const std::string& controlName);

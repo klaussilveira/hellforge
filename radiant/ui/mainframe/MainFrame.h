@@ -12,6 +12,7 @@ namespace ui
 
 class TopLevelFrame;
 class AuiLayout;
+class LayoutManager;
 
 /// Main application window implementation
 class MainFrame: public IMainFrame
@@ -27,6 +28,8 @@ class MainFrame: public IMainFrame
 
     // The current layout object
     std::shared_ptr<AuiLayout> _layout;
+
+    std::unique_ptr<LayoutManager> _layoutManager;
 
     sigc::connection _mapNameChangedConn;
     sigc::connection _mapModifiedChangedConn;
@@ -89,6 +92,10 @@ private:
     void createControl(const cmd::ArgumentList& args);
     void toggleControl(const cmd::ArgumentList& args);
     void toggleMainControl(const cmd::ArgumentList& args);
+    LayoutManager& getLayoutManager();
+    void applyLayout(const cmd::ArgumentList& args);
+    void saveLayout(const cmd::ArgumentList& args);
+    void showLayoutManager(const cmd::ArgumentList& args);
 
     void removeLayout();
 
