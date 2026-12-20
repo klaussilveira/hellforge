@@ -203,6 +203,11 @@ void BrushNode::invertSelectedComponents(selection::ComponentSelectionMode mode)
 
 void BrushNode::testSelectComponents(Selector& selector, SelectionTest& test, selection::ComponentSelectionMode mode)
 {
+    if (test.getVolume().TestAABB(worldAABB()) == VOLUME_OUTSIDE)
+    {
+        return;
+    }
+
 	test.BeginMesh(localToWorld());
 
     switch (mode)
@@ -215,11 +220,30 @@ void BrushNode::testSelectComponents(Selector& selector, SelectionTest& test, se
         break;
 
     case selection::ComponentSelectionMode::Edge:
+    {
+        selection::SelectionPool midpointPool;
+
         for (auto& edge : _edgeInstances)
         {
-            edge.testSelect(selector, test);
+            edge.testSelect(midpointPool, test);
+        }
+
+        if (!midpointPool.empty())
+        {
+            for (const auto& [intersection, selectable] : midpointPool)
+            {
+                selector.addWithIntersection(*selectable, intersection);
+            }
+        }
+        else
+        {
+            for (auto& edge : _edgeInstances)
+            {
+                edge.testSelectLine(selector, test);
+            }
         }
         break;
+    }
 
     case selection::ComponentSelectionMode::Face:
         if (test.getVolume().fill())
@@ -391,6 +415,7 @@ void BrushNode::edge_push_back(SelectableEdge& edge) {
 
 void BrushNode::vertex_clear() {
 	_vertexInstances.clear();
+	_renderableComponentsNeedUpdate = true;
 }
 void BrushNode::vertex_push_back(SelectableVertex& vertex) {
 	_vertexInstances.push_back(brush::VertexInstance(_faceInstances, vertex));
@@ -443,6 +468,24 @@ void BrushNode::onPreRender(const VolumeTest& volume)
         _renderableVertices.clear();
         _renderableVertices.queueUpdate();
     }
+
+    std::vector<Vector3> hoveredEdgePoints;
+
+    if (isSelected())
+    {
+        for (const auto& edge : _edgeInstances)
+        {
+            if (edge.isHovered())
+            {
+                auto [start, end] = edge.getEndPoints();
+                hoveredEdgePoints.push_back(start);
+                hoveredEdgePoints.push_back(end);
+            }
+        }
+    }
+
+    _renderableHoveredEdges.setPoints(std::move(hoveredEdgePoints));
+    _renderableHoveredEdges.update(_hoveredEdgeShader);
 }
 
 void BrushNode::renderHighlights(IRenderableCollector& collector, const VolumeTest& volume)
@@ -473,6 +516,15 @@ void BrushNode::renderHighlights(IRenderableCollector& collector, const VolumeTe
             bool highlight = inComponentMode ?
                 faceInstance.selectedComponents() :
                 (wholeBrushSelected || forceVisible || faceInstance.selectedComponents());
+
+            if (inComponentMode && volume.fill() && faceInstance.isHovered())
+            {
+                collector.setHighlightFlag(IRenderableCollector::Highlight::Primitives, false);
+                collector.setHighlightFlag(IRenderableCollector::Highlight::HoveredFaces, true);
+                collector.addHighlightRenderable(face.getWindingSurfaceSolid(), Matrix4::getIdentity());
+                collector.setHighlightFlag(IRenderableCollector::Highlight::HoveredFaces, false);
+                collector.setHighlightFlag(IRenderableCollector::Highlight::Primitives, wholeBrushSelected);
+            }
 
             if (!highlight) continue;
 
@@ -509,14 +561,18 @@ void BrushNode::setRenderSystem(const RenderSystemPtr& renderSystem)
 	if (renderSystem)
 	{
         _pointShader = renderSystem->capture(BuiltInShaderType::BigPoint);
+        _hoveredEdgeShader = renderSystem->capture(BuiltInShaderType::HoveredEdge);
         _inactiveWireShader = renderSystem->capture(BuiltInShaderType::WireframeInactive);
         _renderableVertices.queueUpdate();
+        _renderableHoveredEdges.queueUpdate();
 	}
 	else
 	{
         _inactiveWireShader.reset();
         _pointShader.reset();
+        _hoveredEdgeShader.reset();
         _renderableVertices.clear();
+        _renderableHoveredEdges.clear();
 	}
 
 	_brush.setRenderSystem(renderSystem);

@@ -63,6 +63,8 @@ class OrthoView final :
 
     render::View _view;
 
+    std::vector<Vector3> _hoveredHandles;
+
     // Shaders used for highlighting nodes
     static XYRenderer::HighlightShaders _highlightShaders;
 
@@ -207,6 +209,9 @@ private:
     void onGLMouseButtonPress(wxMouseEvent& ev);
     void onGLMouseButtonRelease(wxMouseEvent& ev);
     void onGLMouseMove(wxMouseEvent& ev);
+    void onGLMouseLeave(wxMouseEvent& ev);
+    bool updateHoveredHandles();
+    bool updateHoveredComponents();
 
     std::string rkeyForViewState() const;
     std::string rkeyForOrientation() const;

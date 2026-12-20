@@ -4,6 +4,7 @@
 #include "icolourscheme.h"
 #include "registry/registry.h"
 #include "../OpenGLRenderSystem.h"
+#include "GLProgramFactory.h"
 
 namespace
 {
@@ -205,6 +206,33 @@ void BuiltInShader::construct()
         break;
     }
 
+    case BuiltInShaderType::HoveredPolygonOverlay:
+    {
+        pass.setRenderFlag(RENDER_FILL);
+        pass.setRenderFlag(RENDER_DEPTHTEST);
+        pass.setRenderFlag(RENDER_CULLFACE);
+        pass.setRenderFlag(RENDER_BLEND);
+
+        pass.setColour({ 1, 1, 1, 0.2f });
+        pass.setSortPosition(OpenGLState::SORT_HIGHLIGHT);
+        pass.polygonOffset = 0.5f;
+        pass.setDepthFunc(GL_LEQUAL);
+
+        enableViewType(RenderViewType::Camera);
+        break;
+    }
+
+    case BuiltInShaderType::HoveredEdge:
+    {
+        pass.setRenderFlags(RENDER_VERTEX_COLOUR | RENDER_BLEND | RENDER_LINE_SMOOTH);
+        pass.setSortPosition(OpenGLState::SORT_OVERLAY_LAST);
+        pass.lineWidth = 3;
+
+        enableViewType(RenderViewType::Camera);
+        enableViewType(RenderViewType::OrthoView);
+        break;
+    }
+
     case BuiltInShaderType::HighlightedPolygonOutline:
     {
         // This is the shader drawing a solid line to outline
@@ -251,10 +279,13 @@ void BuiltInShader::construct()
 
     case BuiltInShaderType::BigPoint:
     {
-        int pointSize = registry::getValue<int>(RKEY_VERTEX_POINT_SIZE, 8);
-        if (pointSize < 4) pointSize = 4;
-        if (pointSize > 16) pointSize = 16;
-        constructPointShader(pass, static_cast<float>(pointSize), OpenGLState::SORT_POINT_FIRST);
+        constructHandleShader(pass, ShaderProgram::Handle);
+        break;
+    }
+
+    case BuiltInShaderType::BigMarkerPoint:
+    {
+        constructHandleShader(pass, ShaderProgram::HandleMarker);
         break;
     }
 
@@ -440,6 +471,41 @@ void BuiltInShader::constructPointShader(OpenGLState& pass, float pointSize, Ope
 
     enableViewType(RenderViewType::Camera);
     enableViewType(RenderViewType::OrthoView);
+}
+
+void BuiltInShader::constructHandleShader(OpenGLState& pass, ShaderProgram program)
+{
+    int pointSize = registry::getValue<int>(RKEY_VERTEX_POINT_SIZE, 8);
+
+    if (pointSize < 4)
+    {
+        pointSize = 4;
+    }
+
+    if (pointSize > 16)
+    {
+        pointSize = 16;
+    }
+
+    constructPointShader(pass, static_cast<float>(pointSize), OpenGLState::SORT_POINT_FIRST);
+
+    if (registry::getValue<bool>(RKEY_VERTEX_POINT_SMOOTH, false))
+    {
+        pass.setRenderFlag(RENDER_BLEND);
+    }
+    else
+    {
+        pass.clearRenderFlag(RENDER_POINT_SMOOTH);
+    }
+
+    if (getRenderSystem().shaderProgramsAvailable())
+    {
+        auto& programFactory = getRenderSystem().getGLProgramFactory();
+        programFactory.realiseHandleProgram();
+        pass.glProgram = programFactory.getBuiltInProgram(program);
+        pass.clearRenderFlag(RENDER_POINT_SMOOTH);
+        pass.setRenderFlag(RENDER_POINT_HANDLES);
+    }
 }
 
 void BuiltInShader::constructWireframeSelectionOverlay(OpenGLState& pass, const std::string& schemeColourKey)

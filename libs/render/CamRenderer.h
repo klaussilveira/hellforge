@@ -15,6 +15,7 @@ public:
     struct HighlightShaders
     {
         ShaderPtr faceHighlightShader;
+        ShaderPtr faceHoverShader;
         ShaderPtr primitiveHighlightShader;
         ShaderPtr mergeActionShaderAdd;
         ShaderPtr mergeActionShaderChange;
@@ -74,6 +75,11 @@ public:
         if ((_flags & Highlight::Flags::Faces) != 0 && _shaders.faceHighlightShader)
         {
             _shaders.faceHighlightShader->addRenderable(renderable, localToWorld);
+        }
+
+        if ((_flags & Highlight::Flags::HoveredFaces) != 0 && _shaders.faceHoverShader)
+        {
+            _shaders.faceHoverShader->addRenderable(renderable, localToWorld);
         }
     }
 };

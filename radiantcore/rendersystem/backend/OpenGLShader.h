@@ -108,6 +108,8 @@ public:
 					   const Matrix4& modelview) override;
 
     bool hasSurfaces() const;
+
+    void foreachVisiblePoint(const std::function<void(const Vector3f&)>& visit) const;
     void drawSurfaces(const VolumeTest& view, const OpenGLState& state);
     void prepareForRendering();
 

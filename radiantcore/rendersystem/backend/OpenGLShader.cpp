@@ -128,6 +128,11 @@ void OpenGLShader::drawSurfaces(const VolumeTest& view, const OpenGLState& state
     glDisableClientState(GL_TEXTURE_COORD_ARRAY);
 }
 
+void OpenGLShader::foreachVisiblePoint(const std::function<void(const Vector3f&)>& visit) const
+{
+    _geometryRenderer.foreachVisiblePoint(visit);
+}
+
 bool OpenGLShader::hasSurfaces() const
 {
     return !_geometryRenderer.empty() || !_surfaceRenderer.empty();

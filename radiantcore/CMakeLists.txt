@@ -221,6 +221,7 @@ add_library(radiantcore MODULE
             rendersystem/backend/glprogram/DepthFillAlphaProgram.cpp
             rendersystem/backend/glprogram/GenericVFPProgram.cpp
             rendersystem/backend/glprogram/GLSLProgramBase.cpp
+            rendersystem/backend/glprogram/HandleProgram.cpp
             rendersystem/backend/glprogram/InteractionProgram.cpp
             rendersystem/backend/glprogram/RegularStageProgram.cpp
             rendersystem/backend/glprogram/ShadowMapProgram.cpp

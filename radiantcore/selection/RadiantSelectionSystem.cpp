@@ -26,6 +26,7 @@
 #include "manipulators/RotateManipulator.h"
 #include "manipulators/TranslateManipulator.h"
 
+#include <algorithm>
 #include <functional>
 
 #include "SceneSelectionTesters.h"
@@ -491,6 +492,46 @@ void RadiantSelectionSystem::setSelectedAll(bool selected)
 	});
 
     _activeManipulator->setSelected(selected);
+}
+
+bool RadiantSelectionSystem::updateHoveredComponents(SelectionTest& test)
+{
+    std::vector<const ISelectable*> hovered;
+
+    if (_mode == SelectionMode::Component &&
+        (_componentMode == ComponentSelectionMode::Face || _componentMode == ComponentSelectionMode::Edge))
+    {
+        auto tester = createSceneSelectionTester(SelectionMode::Component);
+        tester->testSelectScene(test.getVolume(), test);
+        tester->foreachSelectable([&](ISelectable* selectable)
+        {
+            hovered.push_back(selectable);
+        });
+    }
+
+    if (hovered == _hoveredComponents)
+    {
+        return false;
+    }
+
+    _hoveredComponents = std::move(hovered);
+    return true;
+}
+
+bool RadiantSelectionSystem::clearHoveredComponents()
+{
+    if (_hoveredComponents.empty())
+    {
+        return false;
+    }
+
+    _hoveredComponents.clear();
+    return true;
+}
+
+bool RadiantSelectionSystem::isHoveredComponent(const ISelectable& selectable) const
+{
+    return std::find(_hoveredComponents.begin(), _hoveredComponents.end(), &selectable) != _hoveredComponents.end();
 }
 
 // Deselect or select all the component instances in the scenegraph and notify the manipulator class as well

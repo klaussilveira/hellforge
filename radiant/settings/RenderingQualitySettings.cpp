@@ -15,7 +15,7 @@ RenderingQualitySettings::RenderingQualitySettings() :
     _pointAntialiasing(registry::getValue<bool>(RKEY_POINT_ANTIALIASING, true)),
     _multisampleEnabled(registry::getValue<bool>(RKEY_MULTISAMPLE_ENABLED, true)),
     _vertexPointSize(registry::getValue<int>(RKEY_VERTEX_POINT_SIZE, 8)),
-    _vertexPointSmooth(registry::getValue<bool>(RKEY_VERTEX_POINT_SMOOTH, true)),
+    _vertexPointSmooth(registry::getValue<bool>(RKEY_VERTEX_POINT_SMOOTH, false)),
     _utilityTextureAlpha(registry::getValue<float>(RKEY_UTILITY_TEXTURE_ALPHA, 1.0f))
 {
     // Observe registry keys for changes
@@ -44,8 +44,12 @@ void RenderingQualitySettings::keyChanged()
     _lineSmoothHint = static_cast<RenderHintLevel>(registry::getValue<int>(RKEY_LINE_SMOOTH_HINT, 2));
     _pointAntialiasing = registry::getValue<bool>(RKEY_POINT_ANTIALIASING, true);
     _multisampleEnabled = registry::getValue<bool>(RKEY_MULTISAMPLE_ENABLED, true);
-    _vertexPointSize = registry::getValue<int>(RKEY_VERTEX_POINT_SIZE, 8);
-    _vertexPointSmooth = registry::getValue<bool>(RKEY_VERTEX_POINT_SMOOTH, true);
+
+    int newPointSize = registry::getValue<int>(RKEY_VERTEX_POINT_SIZE, 8);
+    bool newPointSmooth = registry::getValue<bool>(RKEY_VERTEX_POINT_SMOOTH, false);
+    bool vertexPointsChanged = _vertexPointSize != newPointSize || _vertexPointSmooth != newPointSmooth;
+    _vertexPointSize = newPointSize;
+    _vertexPointSmooth = newPointSmooth;
 
     float newUtilityAlpha = registry::getValue<float>(RKEY_UTILITY_TEXTURE_ALPHA, 1.0f);
     bool utilityAlphaChanged = (_utilityTextureAlpha != newUtilityAlpha);
@@ -55,9 +59,9 @@ void RenderingQualitySettings::keyChanged()
     if (_vertexPointSize < 4) _vertexPointSize = 4;
     if (_vertexPointSize > 16) _vertexPointSize = 16;
 
-    // If utility texture alpha changed, force a full shader rebuild
-    // so that all passes are reconstructed with the new alpha value
-    if (utilityAlphaChanged)
+    // If utility texture alpha or the vertex points changed, force a full shader rebuild
+    // so that all passes are reconstructed with the new values
+    if (utilityAlphaChanged || vertexPointsChanged)
     {
         GlobalRenderSystem().unrealise();
         GlobalRenderSystem().realise();

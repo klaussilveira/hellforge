@@ -59,6 +59,8 @@ private:
     SelectedNodeList _selection;
     SelectedNodeList _componentSelection;
 
+    std::vector<const ISelectable*> _hoveredComponents;
+
 	// The coordinates of the mouse pointer when the manipulation starts
 	Vector2 _deviceStart;
 
@@ -128,6 +130,10 @@ public:
 
 	void setSelectedAll(bool selected) override;
 	void setSelectedAllComponents(bool selected) override;
+
+    bool updateHoveredComponents(SelectionTest& test) override;
+    bool clearHoveredComponents() override;
+    bool isHoveredComponent(const ISelectable& selectable) const override;
 
 	void foreachSelected(const std::function<void(const scene::INodePtr&)>& functor) override;
 	void foreachSelectedComponent(const Visitor& visitor) override;

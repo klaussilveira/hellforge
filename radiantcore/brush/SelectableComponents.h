@@ -56,6 +56,19 @@ public:
   {
     test.TestPoint(getEdge(), best);
   }
+
+  std::pair<Vector3, Vector3> getEndPoints() const
+  {
+    const Winding& winding = getFace().getWinding();
+    return { winding[m_faceVertex.getVertex()].vertex, winding[winding.next(m_faceVertex.getVertex())].vertex };
+  }
+
+  void testSelectLine(SelectionTest& test, SelectionIntersection& best)
+  {
+    auto [start, end] = getEndPoints();
+    Vector3 points[2] = { start, end };
+    test.TestLineStrip(VertexPointer(points, sizeof(Vector3)), 2, best);
+  }
 };
 
 class SelectableVertex

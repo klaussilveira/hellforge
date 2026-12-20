@@ -926,7 +926,8 @@ void CamWnd::Cam_Draw()
                                      | RENDER_OFFSETLINE
                                      | RENDER_VERTEX_COLOUR
                                      | RENDER_LINE_SMOOTH
-                                     | RENDER_POINT_SMOOTH;
+                                     | RENDER_POINT_SMOOTH
+                                     | RENDER_POINT_HANDLES;
 
     // Add mode-specific render flags
     switch (getCameraSettings()->getRenderMode())
@@ -979,6 +980,11 @@ void CamWnd::Cam_Draw()
 
     IRenderResult::Ptr result;
 
+    if (_view.getPointer())
+    {
+        updateHoveredComponents();
+    }
+
     // Main scene render
     {
         GlobalRenderSystem().startFrame();
@@ -1008,6 +1014,8 @@ void CamWnd::Cam_Draw()
         }
 
         _renderer->cleanup();
+
+        updateHoveredHandles();
 
         GlobalRenderSystem().endFrame();
     }
@@ -1188,6 +1196,7 @@ camera::ICameraView& CamWnd::getCamera()
 void CamWnd::captureStates()
 {
     _shaders.faceHighlightShader = GlobalRenderSystem().capture(BuiltInShaderType::ColouredPolygonOverlay);
+    _shaders.faceHoverShader = GlobalRenderSystem().capture(BuiltInShaderType::HoveredPolygonOverlay);
     _shaders.primitiveHighlightShader = GlobalRenderSystem().capture(BuiltInShaderType::HighlightedPolygonOutline);
     _shaders.mergeActionShaderAdd = GlobalRenderSystem().capture(BuiltInShaderType::CameraMergeActionOverlayAdd);
     _shaders.mergeActionShaderChange = GlobalRenderSystem().capture(BuiltInShaderType::CameraMergeActionOverlayChange);
@@ -1198,6 +1207,7 @@ void CamWnd::captureStates()
 void CamWnd::releaseStates()
 {
     _shaders.faceHighlightShader.reset();
+    _shaders.faceHoverShader.reset();
     _shaders.primitiveHighlightShader.reset();
     _shaders.mergeActionShaderAdd.reset();
     _shaders.mergeActionShaderChange.reset();
@@ -1794,11 +1804,58 @@ void CamWnd::onGLMouseMove(wxMouseEvent& ev)
         clearLockedFace();
 
     MouseToolHandler::onGLMouseMove(ev);
+
+    _view.setPointer(window_to_normalised_device(
+        Vector2(ev.GetX(), ev.GetY()), _camera->getDeviceWidth(), _camera->getDeviceHeight()));
+
+    bool handlesChanged = updateHoveredHandles();
+    bool componentsChanged = updateHoveredComponents();
+
+    if (handlesChanged || componentsChanged)
+    {
+        queueDraw();
+    }
 }
 
 void CamWnd::onGLMouseLeave(wxMouseEvent& ev)
 {
     MouseToolHandler::onGLMouseLeave(ev);
+
+    _view.setPointer(std::nullopt);
+
+    bool handlesChanged = updateHoveredHandles();
+    bool componentsChanged = updateHoveredComponents();
+
+    if (handlesChanged || componentsChanged)
+    {
+        queueDraw();
+    }
+}
+
+bool CamWnd::updateHoveredHandles()
+{
+    auto hovered = GlobalRenderSystem().getHoveredHandles(_view);
+
+    if (hovered == _hoveredHandles)
+    {
+        return false;
+    }
+
+    _hoveredHandles = std::move(hovered);
+    return true;
+}
+
+bool CamWnd::updateHoveredComponents()
+{
+    auto pointer = _view.getPointer();
+
+    if (!pointer)
+    {
+        return GlobalSelectionSystem().clearHoveredComponents();
+    }
+
+    auto test = _camera->createSelectionTestForPoint(device_constrained(*pointer));
+    return GlobalSelectionSystem().updateHoveredComponents(*test);
 }
 
 void CamWnd::handleGLMouseMoveFreeMoveDelta(int x, int y, unsigned int state)

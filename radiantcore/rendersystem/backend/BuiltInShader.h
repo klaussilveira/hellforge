@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OpenGLShader.h"
+#include "GLProgramFactory.h"
 
 namespace render
 {
@@ -19,6 +20,7 @@ public:
 protected:
     void construct() override;
     void constructPointShader(OpenGLState& pass, float pointSize, OpenGLState::SortPosition sort);
+    void constructHandleShader(OpenGLState& pass, ShaderProgram program);
     void constructWireframeSelectionOverlay(OpenGLState& pass, const std::string& schemeColourKey);
     void constructCameraMergeActionOverlay(OpenGLState& pass, const Colour4& colour, 
         OpenGLState::SortPosition sortPosition, OpenGLState::SortPosition lineSortPosition);

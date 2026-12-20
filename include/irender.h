@@ -6,6 +6,7 @@
 #include "igeometryrenderer.h"
 #include "isurfacerenderer.h"
 #include <functional>
+#include <vector>
 
 #include "math/Vector3.h"
 #include "math/Vector4.h"
@@ -115,6 +116,8 @@ const unsigned RENDER_LINE_SMOOTH = 1 << 22;
 
 /// Enable GL_POINT_SMOOTH for circular points (instead of squares)
 const unsigned RENDER_POINT_SMOOTH = 1 << 23;
+
+const unsigned RENDER_POINT_HANDLES = 1 << 24;
 
 typedef unsigned RenderStateFlags;
 ///@}
@@ -451,6 +454,8 @@ enum class BuiltInShaderType
     // A bigger version of "Point"
     BigPoint,
 
+    BigMarkerPoint,
+
     // Lines connecting the patch control points
     PatchLattice,
 
@@ -476,6 +481,10 @@ enum class BuiltInShaderType
     // over faces/polys. Its colour is configurable,
     // and it has depth test activated (camera).
     ColouredPolygonOverlay,
+
+    HoveredPolygonOverlay,
+
+    HoveredEdge,
 
     // This is the shader drawing a solid line to outline
     // a selected item. The first pass has its depth test
@@ -652,6 +661,8 @@ public:
      */
     virtual IRenderResult::Ptr renderLitScene(RenderStateFlags globalFlagsMask,
         const render::IRenderView& view) = 0;
+
+    virtual std::vector<Vector3> getHoveredHandles(const render::IRenderView& view) = 0;
 
     virtual void realise() = 0;
     virtual void unrealise() = 0;

@@ -17,8 +17,11 @@
 #include "string/convert.h"
 #include "render/View.h"
 #include "render/CameraView.h"
+#include "render/RenderableCollectorBase.h"
 #include "selection/SelectionVolume.h"
+#include "selection/SelectionPool.h"
 #include "Rectangle.h"
+#include "editable.h"
 #include "Transformable.h"
 #include "algorithm/View.h"
 #include "algorithm/XmlUtils.h"
@@ -1617,6 +1620,254 @@ TEST_F(OrthoViewSelectionTest, UnfocusedNodeIsAddedToFocusOnSelection)
 
     EXPECT_FALSE(math::isNear(originalFocusBounds.getOrigin(), newFocusBounds.getOrigin(), 20)) << "Bound should have been changed";
     EXPECT_FALSE(math::isNear(originalFocusBounds.getExtents(), newFocusBounds.getExtents(), 10)) << "Bounds should have changed form";
+}
+
+class HoverRecordingCollector :
+    public render::RenderableCollectorBase
+{
+public:
+    std::vector<const OpenGLRenderable*> hovered;
+    std::vector<const OpenGLRenderable*> highlighted;
+    std::vector<const OpenGLRenderable*> primitives;
+
+    void addHighlightRenderable(const OpenGLRenderable& renderable, const Matrix4& localToWorld) override
+    {
+        if (hasHighlightFlag(Highlight::Primitives))
+        {
+            primitives.push_back(&renderable);
+        }
+
+        if (hasHighlightFlag(Highlight::HoveredFaces))
+        {
+            hovered.push_back(&renderable);
+        }
+
+        if (hasHighlightFlag(Highlight::Faces))
+        {
+            highlighted.push_back(&renderable);
+        }
+    }
+
+    bool supportsFullMaterials() const override
+    {
+        return true;
+    }
+};
+
+class FaceHoverTest :
+    public RadiantTest
+{
+protected:
+    scene::INodePtr _brush;
+    render::View _view = render::View(true);
+
+    void SetUp() override
+    {
+        RadiantTest::SetUp();
+
+        _brush = algorithm::createCubicBrush(GlobalMapModule().findOrInsertWorldspawn());
+        algorithm::constructCameraView(_view, _brush->worldAABB(), Vector3(0, 0, -1), Vector3(-90, 0, 0));
+
+        Node_setSelected(_brush, true);
+        GlobalSelectionSystem().setSelectionMode(selection::SelectionMode::Component);
+        GlobalSelectionSystem().SetComponentMode(selection::ComponentSelectionMode::Face);
+    }
+
+    SelectionVolume constructTestAt(const Vector2& point)
+    {
+        render::View scissored(_view);
+        auto epsilon = registry::getValue<float>(algorithm::RKEY_SELECT_EPSILON);
+        Vector2 deviceEpsilon(epsilon / algorithm::DeviceWidth, epsilon / algorithm::DeviceHeight);
+        ConstructSelectionTest(scissored, selection::Rectangle::ConstructFromPoint(point, deviceEpsilon));
+
+        return SelectionVolume(scissored);
+    }
+
+    HoverRecordingCollector collectHighlights()
+    {
+        return collectHighlights(_view);
+    }
+
+    HoverRecordingCollector collectHighlights(const VolumeTest& view)
+    {
+        HoverRecordingCollector collector;
+        _brush->renderHighlights(collector, view);
+        return collector;
+    }
+};
+
+TEST_F(FaceHoverTest, HoveredFaceIsTheFaceAClickSelects)
+{
+    auto test = constructTestAt(Vector2(0, 0));
+    EXPECT_TRUE(GlobalSelectionSystem().updateHoveredComponents(test));
+    EXPECT_FALSE(GlobalSelectionSystem().updateHoveredComponents(test));
+
+    auto hovered = collectHighlights().hovered;
+    ASSERT_EQ(hovered.size(), 1);
+
+    GlobalSelectionSystem().selectPoint(test, selection::SelectionSystem::eReplace, true);
+
+    auto highlighted = collectHighlights().highlighted;
+    ASSERT_EQ(highlighted.size(), 1);
+    EXPECT_EQ(highlighted.front(), hovered.front());
+}
+
+TEST_F(FaceHoverTest, HoverIsClearedWhenPointerLeavesTheBrush)
+{
+    auto onBrush = constructTestAt(Vector2(0, 0));
+    GlobalSelectionSystem().updateHoveredComponents(onBrush);
+
+    auto offBrush = constructTestAt(Vector2(0.9, 0.9));
+    EXPECT_TRUE(GlobalSelectionSystem().updateHoveredComponents(offBrush));
+    EXPECT_TRUE(collectHighlights().hovered.empty());
+
+    GlobalSelectionSystem().updateHoveredComponents(onBrush);
+    EXPECT_TRUE(GlobalSelectionSystem().clearHoveredComponents());
+    EXPECT_FALSE(GlobalSelectionSystem().clearHoveredComponents());
+    EXPECT_TRUE(collectHighlights().hovered.empty());
+}
+
+TEST_F(FaceHoverTest, HoveredFaceIsNotDrawnAsSelected)
+{
+    auto test = constructTestAt(Vector2(0, 0));
+    GlobalSelectionSystem().updateHoveredComponents(test);
+
+    auto collector = collectHighlights();
+    EXPECT_EQ(collector.hovered.size(), 1);
+    EXPECT_TRUE(collector.highlighted.empty());
+    EXPECT_TRUE(collector.primitives.empty());
+}
+
+TEST_F(FaceHoverTest, HoveredFaceIsOnlyDrawnInCameraViews)
+{
+    auto test = constructTestAt(Vector2(0, 0));
+    GlobalSelectionSystem().updateHoveredComponents(test);
+
+    render::View orthoView;
+    algorithm::constructCenteredOrthoview(orthoView, _brush->worldAABB().getOrigin());
+
+    auto collector = collectHighlights(orthoView);
+    EXPECT_TRUE(collector.hovered.empty());
+    EXPECT_TRUE(collector.primitives.empty());
+}
+
+TEST_F(FaceHoverTest, NoFaceIsHoveredOutsideFaceMode)
+{
+    GlobalSelectionSystem().SetComponentMode(selection::ComponentSelectionMode::Vertex);
+
+    auto test = constructTestAt(Vector2(0, 0));
+    EXPECT_FALSE(GlobalSelectionSystem().updateHoveredComponents(test));
+    EXPECT_TRUE(collectHighlights().hovered.empty());
+}
+
+class MeshCountingVolume :
+    public SelectionVolume
+{
+public:
+    int meshes = 0;
+
+    using SelectionVolume::SelectionVolume;
+
+    void BeginMesh(const Matrix4& localToWorld, bool twoSided) override
+    {
+        ++meshes;
+        SelectionVolume::BeginMesh(localToWorld, twoSided);
+    }
+};
+
+class EdgeSelectionTest :
+    public RadiantTest
+{
+protected:
+    scene::INodePtr _brush;
+    render::View _view;
+
+    void SetUp() override
+    {
+        RadiantTest::SetUp();
+
+        _brush = algorithm::createCubicBrush(GlobalMapModule().findOrInsertWorldspawn());
+        algorithm::constructCenteredOrthoview(_view, _brush->worldAABB().getOrigin());
+
+        Node_setSelected(_brush, true);
+        GlobalSelectionSystem().setSelectionMode(selection::SelectionMode::Component);
+        GlobalSelectionSystem().SetComponentMode(selection::ComponentSelectionMode::Edge);
+    }
+
+    SelectionVolume constructTestAt(const Vector2& point)
+    {
+        render::View scissored(_view);
+        auto epsilon = registry::getValue<float>(algorithm::RKEY_SELECT_EPSILON);
+        Vector2 deviceEpsilon(epsilon / algorithm::DeviceWidth, epsilon / algorithm::DeviceHeight);
+        ConstructSelectionTest(scissored, selection::Rectangle::ConstructFromPoint(point, deviceEpsilon));
+
+        return SelectionVolume(scissored);
+    }
+
+    AABB selectEdgesAt(const Vector2& point)
+    {
+        auto test = constructTestAt(point);
+        GlobalSelectionSystem().selectArea(test, selection::SelectionSystem::eToggle, false);
+        return Node_getComponentEditable(_brush)->getSelectedComponentsBounds();
+    }
+};
+
+TEST_F(EdgeSelectionTest, EdgeIsGrabbedAwayFromItsMidpoint)
+{
+    auto bounds = selectEdgesAt(Vector2(32.0 / 320, 64.0 / 320));
+
+    ASSERT_TRUE(bounds.isValid());
+    EXPECT_EQ(bounds.getOrigin(), Vector3(0, 64, 0));
+    EXPECT_EQ(bounds.getExtents(), Vector3(0, 0, 64));
+}
+
+TEST_F(EdgeSelectionTest, EdgeMidpointWinsOverCrossingEdges)
+{
+    auto bounds = selectEdgesAt(Vector2(64.0 / 320, 64.0 / 320));
+
+    ASSERT_TRUE(bounds.isValid());
+    EXPECT_EQ(bounds.getOrigin(), Vector3(64, 64, 0));
+    EXPECT_EQ(bounds.getExtents(), Vector3(0, 0, 0));
+}
+
+TEST_F(EdgeSelectionTest, PointAwayFromEdgesGrabsNothing)
+{
+    EXPECT_FALSE(selectEdgesAt(Vector2(32.0 / 320, 32.0 / 320)).isValid());
+}
+
+TEST_F(EdgeSelectionTest, EdgeUnderPointerIsHovered)
+{
+    auto onEdge = constructTestAt(Vector2(32.0 / 320, 64.0 / 320));
+    EXPECT_TRUE(GlobalSelectionSystem().updateHoveredComponents(onEdge));
+
+    auto offEdge = constructTestAt(Vector2(32.0 / 320, 32.0 / 320));
+    EXPECT_TRUE(GlobalSelectionSystem().updateHoveredComponents(offEdge));
+    EXPECT_FALSE(GlobalSelectionSystem().clearHoveredComponents());
+}
+
+TEST_F(EdgeSelectionTest, BrushOutsideTestVolumeIsNotTested)
+{
+    auto testable = scene::node_cast<ComponentSelectionTestable>(_brush);
+    auto epsilon = registry::getValue<float>(algorithm::RKEY_SELECT_EPSILON);
+    Vector2 deviceEpsilon(epsilon / algorithm::DeviceWidth, epsilon / algorithm::DeviceHeight);
+
+    render::View inside(_view);
+    ConstructSelectionTest(inside, selection::Rectangle::ConstructFromPoint(Vector2(32.0 / 320, 64.0 / 320), deviceEpsilon));
+    MeshCountingVolume insideTest(inside);
+    selection::SelectionPool insidePool;
+    testable->testSelectComponents(insidePool, insideTest, selection::ComponentSelectionMode::Edge);
+
+    EXPECT_EQ(insideTest.meshes, 1);
+    EXPECT_FALSE(insidePool.empty());
+
+    render::View outside(_view);
+    ConstructSelectionTest(outside, selection::Rectangle::ConstructFromPoint(Vector2(0.9, 0.9), deviceEpsilon));
+    MeshCountingVolume outsideTest(outside);
+    selection::SelectionPool outsidePool;
+    testable->testSelectComponents(outsidePool, outsideTest, selection::ComponentSelectionMode::Edge);
+
+    EXPECT_EQ(outsideTest.meshes, 0);
+    EXPECT_TRUE(outsidePool.empty());
 }
 
 }

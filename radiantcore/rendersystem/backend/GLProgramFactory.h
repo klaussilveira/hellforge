@@ -19,6 +19,8 @@ enum class ShaderProgram
     ShadowMap,
     RegularStage,
     BlendLight,
+    Handle,
+    HandleMarker,
 };
 
 /// Factory class reponsible for creating GLProgam instances addressed by name.
@@ -57,6 +59,8 @@ public:
 
     /// Construct and initialise the GLPrograms
     void realise();
+
+    void realiseHandleProgram();
 
     /// Release and destroy GLProgram resources
     void unrealise();

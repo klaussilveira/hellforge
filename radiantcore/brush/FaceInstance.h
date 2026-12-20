@@ -48,6 +48,8 @@ public:
 
 	bool isSelected() const;
 
+	bool isHovered() const;
+
 	bool selectedComponents() const;
 	bool selectedComponents(selection::ComponentSelectionMode mode) const;
 

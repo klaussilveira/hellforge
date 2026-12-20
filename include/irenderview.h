@@ -1,7 +1,9 @@
 #pragma once
 
 #include "ivolumetest.h"
+#include "math/Vector2.h"
 #include <cstddef>
+#include <optional>
 #include <string>
 
 class Frustum;
@@ -24,6 +26,8 @@ public:
 	virtual const Frustum& getFrustum() const = 0;
 
 	virtual std::string getCullStats() const = 0;
+
+	virtual std::optional<Vector2> getPointer() const = 0;
 };
 
 }

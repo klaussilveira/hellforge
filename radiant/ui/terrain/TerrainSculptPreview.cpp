@@ -73,7 +73,7 @@ void TerrainSculptPreview::onPreRender(const VolumeTest& volume)
     }
     if (!_pointShader)
     {
-        _pointShader = renderSystem->capture(BuiltInShaderType::BigPoint);
+        _pointShader = renderSystem->capture(BuiltInShaderType::BigMarkerPoint);
     }
 
     const Vector3& c = settings.hoverPoint;

@@ -88,7 +88,7 @@
       <multisampleEnabled>1</multisampleEnabled>
       <pointAntialiasing>1</pointAntialiasing>
       <vertexPointSize>6</vertexPointSize>
-      <vertexPointSmooth>1</vertexPointSmooth>
+      <vertexPointSmooth>0</vertexPointSmooth>
       <utilityTextureAlpha>0.200000</utilityTextureAlpha>
     </renderingQuality>
     <textures>

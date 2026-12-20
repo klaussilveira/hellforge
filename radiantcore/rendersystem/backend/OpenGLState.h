@@ -256,7 +256,7 @@ public:
         const unsigned changingBitsMask = requiredState ^ current.getRenderFlags();
 
         // Set the GLProgram if required
-        if (requiredState & RENDER_PROGRAM)
+        if (requiredState & (RENDER_PROGRAM | RENDER_POINT_HANDLES))
         {
             activateShaderProgram(current);
         }
