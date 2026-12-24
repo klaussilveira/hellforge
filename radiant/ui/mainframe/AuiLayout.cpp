@@ -2,17 +2,24 @@
 
 #include "i18n.h"
 #include "registry/registry.h"
+#include "string/convert.h"
 #include "ui/imenumanager.h"
 #include "ui/imainframe.h"
 #include "ui/iuserinterface.h"
 
 #include <wx/sizer.h>
 #include <wx/aui/auibook.h>
+#include <wx/wupdlock.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <set>
 
 #include "camera/CameraWndManager.h"
 #include "command/ExecutionFailure.h"
 #include "wxutil/Bitmap.h"
 #include "xyview/GlobalXYWnd.h"
+#include "xyview/OrthoView.h"
 #include "AuiFloatingFrame.h"
 
 namespace ui
@@ -30,7 +37,7 @@ namespace
     const std::string PANE_NAME_ATTRIBUTE = "paneName";
     const std::string STATE_ATTRIBUTE = "state";
     const std::string CONTROL_NAME_ATTRIBUTE = "controlName";
-    constexpr const char* const  PROPERTIES_PANEL = "PropertiesPanel";
+    const std::string ORIENTATION_ATTRIBUTE = "orientation";
     constexpr int AuiLayoutVersion = 1;
 
     // Minimum size of docked panels
@@ -52,6 +59,55 @@ namespace
     inline bool isCenterPane(const wxAuiPaneInfo& pane)
     {
         return pane.dock_direction == wxAUI_DOCK_CENTER;
+    }
+
+    inline bool isViewportControl(const std::string& controlName)
+    {
+        return controlName == UserControl::Camera || controlName == UserControl::OrthoView;
+    }
+
+    inline OrthoView* getOrthoView(wxWindow* window)
+    {
+        return dynamic_cast<OrthoView*>(window);
+    }
+
+    std::string stripDockSizes(const std::string& perspective)
+    {
+        std::string result;
+        std::string part;
+
+        auto flushPart = [&]()
+        {
+            if (!part.empty() && part.rfind("dock_size(", 0) != 0)
+            {
+                result += part;
+                result += '|';
+            }
+            part.clear();
+        };
+
+        for (std::size_t i = 0; i < perspective.size(); ++i)
+        {
+            auto c = perspective[i];
+
+            if (c == '\\' && i + 1 < perspective.size())
+            {
+                part += c;
+                part += perspective[++i];
+            }
+            else if (c == '|')
+            {
+                flushPart();
+            }
+            else
+            {
+                part += c;
+            }
+        }
+
+        flushPart();
+
+        return result;
     }
 }
 
@@ -218,6 +274,12 @@ void AuiLayout::saveStateToRegistry()
         auto paneNode = panesKey.createChild(PANE_NODE_NAME);
         paneNode.setAttributeValue(CONTROL_NAME_ATTRIBUTE, pane.controlName);
         paneNode.setAttributeValue(PANE_NAME_ATTRIBUTE, pane.paneName);
+
+        if (auto orthoView = getOrthoView(pane.control); orthoView)
+        {
+            paneNode.setAttributeValue(ORIENTATION_ATTRIBUTE,
+                std::to_string(static_cast<int>(orthoView->getOrientation())));
+        }
     }
 
     // Persist the floating pane locations
@@ -701,9 +763,20 @@ void AuiLayout::restoreStateFromRegistry()
             auto controlName = node.getAttributeValue(CONTROL_NAME_ATTRIBUTE);
             auto paneName = node.getAttributeValue(PANE_NAME_ATTRIBUTE);
 
-            if (paneNameExists(paneName)) continue; // this one already exists
+            if (!paneNameExists(paneName))
+            {
+                createPane(controlName, paneName, setupFloatingPane);
+            }
 
-            createPane(controlName, paneName, setupFloatingPane);
+            auto orientation = node.getAttributeValue(ORIENTATION_ATTRIBUTE);
+
+            if (!orientation.empty())
+            {
+                if (auto orthoView = getOrthoView(_auiMgr.GetPane(paneName).window); orthoView)
+                {
+                    orthoView->setOrientation(static_cast<OrthoOrientation>(string::convert<int>(orientation)));
+                }
+            }
         }
 
         // Restore the property notebook state (will fall back to default if nothing found)
@@ -791,6 +864,357 @@ void AuiLayout::ensureVisibleCenterPane()
         centerOrthoPane->Show();
         _auiMgr.Update();
     }
+}
+
+std::vector<AuiLayout::PaneInfo> AuiLayout::detachDockedPanes()
+{
+    std::vector<PaneInfo> detached;
+
+    for (auto i = _panes.begin(); i != _panes.end();)
+    {
+        auto& paneInfo = _auiMgr.GetPane(i->control);
+
+        if (i->control != _propertyNotebook && paneInfo.IsOk() && paneInfo.IsFloating())
+        {
+            ++i;
+            continue;
+        }
+
+        _auiMgr.DetachPane(i->control);
+
+        if (i->control != _propertyNotebook)
+        {
+            detached.push_back(*i);
+        }
+
+        i = _panes.erase(i);
+    }
+
+    return detached;
+}
+
+void AuiLayout::destroyDetachedPane(const PaneInfo& pane)
+{
+    ensureControlIsInactive(pane.control);
+    pane.control->Destroy();
+}
+
+void AuiLayout::removePanesOfControl(const std::string& controlName)
+{
+    for (auto i = _panes.begin(); i != _panes.end();)
+    {
+        if (i->controlName != controlName)
+        {
+            ++i;
+            continue;
+        }
+
+        ensureControlIsInactive(i->control);
+        _auiMgr.DetachPane(i->control);
+        i->control->Destroy();
+        i = _panes.erase(i);
+    }
+}
+
+void AuiLayout::applyDockSizes(const std::vector<LayoutDockSize>& dockSizes)
+{
+    if (dockSizes.empty()) return;
+
+    auto clientSize = _auiMgr.GetManagedWindow()->GetClientSize();
+    auto perspective = stripDockSizes(_auiMgr.SavePerspective().ToStdString());
+
+    for (const auto& size : dockSizes)
+    {
+        bool horizontal = size.direction == wxAUI_DOCK_LEFT || size.direction == wxAUI_DOCK_RIGHT;
+        auto extent = horizontal ? clientSize.GetWidth() : clientSize.GetHeight();
+        auto pixels = static_cast<int>(extent * size.fraction);
+
+        if (size.minimumSize > 0)
+        {
+            pixels = std::max(pixels, std::min(_auiMgr.GetManagedWindow()->FromDIP(size.minimumSize), extent / 2));
+        }
+
+        pixels = std::max(pixels, MIN_SIZE.GetWidth());
+
+        perspective += fmt::format("dock_size({0},{1},{2})={3}|", size.direction, size.layer, size.row, pixels);
+    }
+
+    _auiMgr.LoadPerspective(perspective, true);
+}
+
+void AuiLayout::applyLayout(const LayoutDefinition& layout)
+{
+    auto managedWindow = _auiMgr.GetManagedWindow();
+
+    wxWindowUpdateLocker updateLocker(managedWindow);
+
+    _propertyNotebook->onNotebookPaneClosed();
+
+    struct PendingPane
+    {
+        const LayoutPane* definition;
+        wxAuiPaneInfo info;
+        wxWindow* reusedWidget = nullptr;
+    };
+    std::vector<PendingPane> pendingPanes;
+
+    auto viewportCount = std::count_if(layout.panes.begin(), layout.panes.end(),
+        [](const LayoutPane& p) { return isViewportControl(p.controlName); });
+
+    for (const auto& pane : layout.panes)
+    {
+        PendingPane pending{ &pane, DEFAULT_PANE_INFO(pane.controlName, MIN_SIZE) };
+        auto& info = pending.info;
+
+        if (!pane.serialisedInfo.empty())
+        {
+            _auiMgr.LoadPaneInfo(pane.serialisedInfo, info);
+            info.MinSize(MIN_SIZE).Show();
+        }
+        else if (pane.isCenter())
+        {
+            info.CenterPane();
+
+            if (viewportCount > 2)
+            {
+                info.CaptionVisible(true);
+            }
+        }
+        else
+        {
+            info.Direction(pane.direction).Layer(pane.layer).Row(pane.row).Position(pane.position);
+        }
+
+        pendingPanes.push_back(std::move(pending));
+    }
+
+    std::stable_partition(pendingPanes.begin(), pendingPanes.end(),
+        [](const PendingPane& p) { return isCenterPane(p.info); });
+
+    auto detachedPanes = detachDockedPanes();
+
+    for (auto& pending : pendingPanes)
+    {
+        if (pending.definition->controlName == PROPERTIES_PANEL) continue;
+
+        auto reusable = std::find_if(detachedPanes.begin(), detachedPanes.end(),
+            [&](const PaneInfo& p) { return p.control && p.controlName == pending.definition->controlName; });
+
+        if (reusable != detachedPanes.end())
+        {
+            pending.reusedWidget = reusable->control;
+            reusable->control = nullptr;
+        }
+    }
+
+    std::vector<PaneInfo> unusedViewports;
+
+    for (const auto& pane : detachedPanes)
+    {
+        if (!pane.control) continue;
+
+        if (isViewportControl(pane.controlName))
+        {
+            pane.control->Hide();
+            unusedViewports.push_back(pane);
+        }
+        else
+        {
+            destroyDetachedPane(pane);
+        }
+    }
+
+    std::set<std::string> dockedControls;
+
+    for (const auto& pane : layout.panes)
+    {
+        if (pane.controlName == PROPERTIES_PANEL || isViewportControl(pane.controlName)) continue;
+
+        dockedControls.insert(pane.controlName);
+        removePanesOfControl(pane.controlName);
+    }
+
+    std::vector<std::string> pages;
+
+    if (layout.notebookPages)
+    {
+        pages = *layout.notebookPages;
+    }
+    else
+    {
+        pages = _propertyNotebook->getControlNames();
+
+        for (const auto& defaultPage : _propertyNotebook->getDefaultControlNames())
+        {
+            if (std::find(pages.begin(), pages.end(), defaultPage) == pages.end())
+            {
+                pages.push_back(defaultPage);
+            }
+        }
+    }
+
+    pages.erase(std::remove_if(pages.begin(), pages.end(), [&](const std::string& page)
+    {
+        if (dockedControls.count(page) > 0) return true;
+
+        if (!GlobalUserInterface().findControl(page)) return true;
+
+        return std::any_of(_panes.begin(), _panes.end(), [&](const PaneInfo& info) { return info.controlName == page; });
+    }), pages.end());
+
+    _propertyNotebook->arrangePages(pages, layout.notebookSelection);
+
+    for (auto& pending : pendingPanes)
+    {
+        const auto& definition = *pending.definition;
+        auto& info = pending.info;
+
+        if (definition.controlName == PROPERTIES_PANEL)
+        {
+            info.Caption(_("Properties")).CloseButton(true).DestroyOnClose(false);
+            addPane(PROPERTIES_PANEL, PROPERTIES_PANEL, _propertyNotebook, info);
+            continue;
+        }
+
+        auto control = GlobalUserInterface().findControl(definition.controlName);
+
+        if (!control)
+        {
+            rWarning() << "Layout " << layout.name << " references unknown control "
+                << definition.controlName << std::endl;
+            continue;
+        }
+
+        auto widget = pending.reusedWidget ? pending.reusedWidget : control->createWidget(managedWindow);
+
+        info.Caption(control->getDisplayName()).DestroyOnClose(true);
+
+        if (!control->getIcon().empty())
+        {
+            info.Icon(wxutil::GetLocalBitmap(control->getIcon()));
+        }
+
+        addPane(definition.controlName, widget, info);
+
+        if (auto orthoView = getOrthoView(widget); orthoView && definition.orientation)
+        {
+            orthoView->setOrientation(*definition.orientation);
+        }
+    }
+
+    if (!_auiMgr.GetPane(PROPERTIES_PANEL).IsOk())
+    {
+        addPane(PROPERTIES_PANEL, PROPERTIES_PANEL, _propertyNotebook,
+            DEFAULT_PANE_INFO(_("Properties"), MIN_SIZE).Right().CloseButton(true).DestroyOnClose(false).Hide());
+    }
+
+    auto hasCenterPane = std::any_of(_panes.begin(), _panes.end(),
+        [&](const PaneInfo& p) { return isCenterPane(_auiMgr.GetPane(p.control)) && !_auiMgr.GetPane(p.control).IsFloating(); });
+
+    if (!hasCenterPane)
+    {
+        auto orthoControl = GlobalUserInterface().findControl(UserControl::OrthoView);
+        auto widget = orthoControl->createWidget(managedWindow);
+        addPane(UserControl::OrthoView, widget, DEFAULT_PANE_INFO(orthoControl->getDisplayName(), MIN_SIZE).CenterPane());
+    }
+
+    _auiMgr.Update();
+
+    applyDockSizes(layout.dockSizes);
+
+    ensureVisibleCenterPane();
+
+    for (const auto& pane : unusedViewports)
+    {
+        destroyDetachedPane(pane);
+    }
+
+    for (const auto& info : _panes)
+    {
+        if (_auiMgr.GetPane(info.control).IsShown())
+        {
+            ensureControlIsActive(info.control);
+        }
+    }
+
+    if (_auiMgr.GetPane(PROPERTIES_PANEL).IsShown())
+    {
+        _propertyNotebook->onNotebookPaneRestored();
+    }
+
+    _dockedPaneLocations.clear();
+}
+
+LayoutDefinition AuiLayout::captureLayout(const std::string& name)
+{
+    LayoutDefinition layout;
+    layout.name = name;
+    layout.displayName = name;
+    layout.description = _("Custom layout");
+    layout.builtIn = false;
+
+    auto clientSize = _auiMgr.GetManagedWindow()->GetClientSize();
+    auto width = std::max(clientSize.GetWidth(), 1);
+    auto height = std::max(clientSize.GetHeight(), 1);
+
+    for (const auto& pane : _panes)
+    {
+        auto& paneInfo = _auiMgr.GetPane(pane.control);
+
+        if (!paneInfo.IsOk() || !paneInfo.IsShown() || paneInfo.IsFloating()) continue;
+
+        LayoutPane definition;
+        definition.controlName = pane.controlName;
+        definition.direction = paneInfo.dock_direction;
+        definition.layer = paneInfo.dock_layer;
+        definition.row = paneInfo.dock_row;
+        definition.position = paneInfo.dock_pos;
+        definition.serialisedInfo = _auiMgr.SavePaneInfo(paneInfo).ToStdString();
+
+        if (auto orthoView = getOrthoView(pane.control); orthoView)
+        {
+            definition.orientation = orthoView->getOrientation();
+        }
+
+        const auto& rect = paneInfo.rect;
+        layout.preview.push_back(LayoutPreviewRect
+        {
+            pane.controlName == UserControl::Camera ? LayoutPreviewRect::Kind::Camera :
+                pane.controlName == UserControl::OrthoView ? LayoutPreviewRect::Kind::Ortho :
+                LayoutPreviewRect::Kind::Panel,
+            layouts::getPaneLabel(definition),
+            static_cast<double>(rect.x) / width, static_cast<double>(rect.y) / height,
+            static_cast<double>(rect.width) / width, static_cast<double>(rect.height) / height
+        });
+
+        layout.panes.push_back(std::move(definition));
+    }
+
+    wxString perspective = _auiMgr.SavePerspective();
+    wxString remainder = perspective;
+
+    while (!remainder.empty())
+    {
+        auto part = remainder.BeforeFirst('|');
+        remainder = remainder.AfterFirst('|');
+
+        int direction = 0, layer = 0, row = 0, size = 0;
+
+        if (std::sscanf(part.ToStdString().c_str(), "dock_size(%d,%d,%d)=%d", &direction, &layer, &row, &size) != 4 ||
+            direction == wxAUI_DOCK_CENTER)
+        {
+            continue;
+        }
+
+        bool horizontal = direction == wxAUI_DOCK_LEFT || direction == wxAUI_DOCK_RIGHT;
+        layout.dockSizes.push_back({ direction, layer, row,
+            static_cast<double>(size) / (horizontal ? width : height) });
+    }
+
+    layout.notebookPages = _propertyNotebook->getControlNames();
+    layout.notebookSelection = _propertyNotebook->getSelectedControlName();
+
+    return layout;
 }
 
 } // namespace ui

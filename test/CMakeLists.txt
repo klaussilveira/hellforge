@@ -46,6 +46,8 @@ add_executable(drtest
                KeyCode.cpp
                KeyEventFilter.cpp
                LayerManipulation.cpp
+               LayoutPreview.cpp
+               ${CMAKE_SOURCE_DIR}/radiant/ui/mainframe/LayoutPreview.cpp
                MapExport.cpp
                MapMerging.cpp
                MapSavingLoading.cpp

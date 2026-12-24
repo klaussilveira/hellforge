@@ -7,6 +7,7 @@
 #include "i18n.h"
 
 #include <wx/settings.h>
+#include <algorithm>
 
 #include "util/ScopedBoolLock.h"
 
@@ -130,6 +131,8 @@ std::string PropertyNotebook::getSelectedPageName()
 void PropertyNotebook::onNotebookPaneRestored()
 {
     auto selectedPageIndex = GetSelection();
+    if (selectedPageIndex < 0) return;
+
     auto page = GetPage(selectedPageIndex);
 
     _layout.ensureControlIsActive(page);
@@ -138,6 +141,8 @@ void PropertyNotebook::onNotebookPaneRestored()
 void PropertyNotebook::onNotebookPaneClosed()
 {
     auto selectedPageIndex = GetSelection();
+    if (selectedPageIndex < 0) return;
+
     auto page = GetPage(selectedPageIndex);
 
     _layout.ensureControlIsInactive(page);
@@ -276,12 +281,27 @@ void PropertyNotebook::restoreState(const xml::NodeList& pages)
     // Page switches are going to overwrite the saved value
     auto lastShownPage = registry::getValue<std::string>(RKEY_LAST_SHOWN_PAGE);
 
-    for (int i = 0; i < pages.size(); ++i)
+    std::vector<std::string> controlNames;
+
+    for (const auto& page : pages)
     {
-        if (pages.at(i).getName() != PAGE_NODE_NAME) continue;
+        if (page.getName() != PAGE_NODE_NAME) continue;
 
-        auto controlName = pages.at(i).getAttributeValue(CONTROL_NAME_ATTRIBUTE);
+        controlNames.push_back(page.getAttributeValue(CONTROL_NAME_ATTRIBUTE));
+    }
 
+    restorePages(controlNames);
+
+    // Bring the last shown page to front
+    focusControl(lastShownPage);
+}
+
+void PropertyNotebook::restorePages(const std::vector<std::string>& controlNames)
+{
+    int targetIndex = 0;
+
+    for (const auto& controlName : controlNames)
+    {
         auto existingIndex = findControlIndexByName(controlName);
 
         if (existingIndex == -1)
@@ -292,22 +312,86 @@ void PropertyNotebook::restoreState(const xml::NodeList& pages)
 
         if (existingIndex == wxNOT_FOUND) {
             // Sanity check; avoid passing an incorrect index to wxWidgets
-            rWarning() << "PropertyNotebook::restoreState(): failed to find index of control ["
+            rWarning() << "PropertyNotebook::restorePages(): failed to find index of control ["
                        << controlName << "]\n";
+            continue;
         }
-        else if (existingIndex != i) {
+
+        if (existingIndex != targetIndex) {
             // Move to correct position, keeping image and caption intact
             auto window = GetPage(existingIndex);
             auto imageIndex = findImageIndexForControl(controlName);
             auto pageText = GetPageText(existingIndex);
 
             RemovePage(existingIndex);
-            InsertPage(i, window, pageText, false, imageIndex);
+            InsertPage(targetIndex, window, pageText, false, imageIndex);
+        }
+
+        ++targetIndex;
+    }
+}
+
+std::vector<std::string> PropertyNotebook::getControlNames()
+{
+    std::vector<std::string> result;
+
+    for (std::size_t i = 0; i < GetPageCount(); ++i)
+    {
+        auto controlName = findControlNameByWindow(GetPage(i));
+
+        if (!controlName.empty())
+        {
+            result.push_back(controlName);
         }
     }
 
-    // Bring the last shown page to front
-    focusControl(lastShownPage);
+    return result;
+}
+
+std::vector<std::string> PropertyNotebook::getDefaultControlNames()
+{
+    std::vector<std::string> result;
+
+    for (const auto& page : GlobalRegistry().findXPath(RKEY_PAGES + "[@default='true']//*"))
+    {
+        if (page.getName() != PAGE_NODE_NAME) continue;
+
+        result.push_back(page.getAttributeValue(CONTROL_NAME_ATTRIBUTE));
+    }
+
+    return result;
+}
+
+void PropertyNotebook::arrangePages(const std::vector<std::string>& controlNames, const std::string& selection)
+{
+    auto previousSelection = getSelectedControlName();
+
+    {
+        util::ScopedBoolLock restoreLock(_restoreInProgress);
+
+        for (const auto& existing : getControlNames())
+        {
+            if (std::find(controlNames.begin(), controlNames.end(), existing) == controlNames.end())
+            {
+                removeControl(existing);
+            }
+        }
+
+        restorePages(controlNames);
+    }
+
+    auto newSelection = !selection.empty() && controlExists(selection) ? selection : previousSelection;
+
+    if (!newSelection.empty() && controlExists(newSelection))
+    {
+        SetSelection(findControlIndexByName(newSelection));
+    }
+    else if (GetPageCount() > 0)
+    {
+        SetSelection(0);
+    }
+
+    registry::setValue(RKEY_LAST_SHOWN_PAGE, getSelectedPageName());
 }
 
 void PropertyNotebook::restoreDefaultState()

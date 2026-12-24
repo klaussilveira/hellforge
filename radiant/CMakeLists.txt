@@ -110,6 +110,10 @@ add_executable(hellforge
                ui/mainframe/AuiManager.cpp
                ui/mainframe/AuiFloatingFrame.cpp
                ui/mainframe/AuiLayout.cpp
+               ui/mainframe/LayoutDefinition.cpp
+               ui/mainframe/LayoutManager.cpp
+               ui/mainframe/LayoutManagerDialog.cpp
+               ui/mainframe/LayoutPreview.cpp
                ui/mainframe/MainFrame.cpp
                ui/mainframe/PropertyNotebook.cpp
                ui/mainframe/ScreenUpdateBlocker.cpp

@@ -886,6 +886,18 @@
     <ClCompile Include="..\..\radiant\ui\mainframe\AuiManager.cpp">
       <Filter>src\ui\mainframe</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\radiant\ui\mainframe\LayoutDefinition.cpp">
+      <Filter>src\ui\mainframe</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\radiant\ui\mainframe\LayoutManager.cpp">
+      <Filter>src\ui\mainframe</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\radiant\ui\mainframe\LayoutManagerDialog.cpp">
+      <Filter>src\ui\mainframe</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\radiant\ui\mainframe\LayoutPreview.cpp">
+      <Filter>src\ui\mainframe</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\radiant\ui\mainframe\ViewMenu.cpp">
       <Filter>src\ui\mainframe</Filter>
     </ClCompile>
@@ -1819,6 +1831,18 @@
       <Filter>src\ui\overlay</Filter>
     </ClInclude>
     <ClInclude Include="..\..\radiant\ui\mainframe\AuiManager.h">
+      <Filter>src\ui\mainframe</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\radiant\ui\mainframe\LayoutDefinition.h">
+      <Filter>src\ui\mainframe</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\radiant\ui\mainframe\LayoutManager.h">
+      <Filter>src\ui\mainframe</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\radiant\ui\mainframe\LayoutManagerDialog.h">
+      <Filter>src\ui\mainframe</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\radiant\ui\mainframe\LayoutPreview.h">
       <Filter>src\ui\mainframe</Filter>
     </ClInclude>
     <ClInclude Include="..\..\radiant\ui\mainframe\AuiFloatingFrame.h">

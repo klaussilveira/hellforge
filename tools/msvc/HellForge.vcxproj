@@ -281,6 +281,10 @@
     <ClCompile Include="..\..\radiant\ui\mainframe\AuiFloatingFrame.cpp" />
     <ClCompile Include="..\..\radiant\ui\mainframe\AuiLayout.cpp" />
     <ClCompile Include="..\..\radiant\ui\mainframe\AuiManager.cpp" />
+    <ClCompile Include="..\..\radiant\ui\mainframe\LayoutDefinition.cpp" />
+    <ClCompile Include="..\..\radiant\ui\mainframe\LayoutManager.cpp" />
+    <ClCompile Include="..\..\radiant\ui\mainframe\LayoutManagerDialog.cpp" />
+    <ClCompile Include="..\..\radiant\ui\mainframe\LayoutPreview.cpp" />
     <ClCompile Include="..\..\radiant\ui\mainframe\PropertyNotebook.cpp" />
     <ClCompile Include="..\..\radiant\ui\mainframe\TopLevelFrame.cpp" />
     <ClCompile Include="..\..\radiant\ui\mainframe\ViewMenu.cpp" />
@@ -556,6 +560,10 @@
     <ClInclude Include="..\..\radiant\ui\mainframe\AuiFloatingFrame.h" />
     <ClInclude Include="..\..\radiant\ui\mainframe\AuiLayout.h" />
     <ClInclude Include="..\..\radiant\ui\mainframe\AuiManager.h" />
+    <ClInclude Include="..\..\radiant\ui\mainframe\LayoutDefinition.h" />
+    <ClInclude Include="..\..\radiant\ui\mainframe\LayoutManager.h" />
+    <ClInclude Include="..\..\radiant\ui\mainframe\LayoutManagerDialog.h" />
+    <ClInclude Include="..\..\radiant\ui\mainframe\LayoutPreview.h" />
     <ClInclude Include="..\..\radiant\ui\mainframe\PropertyNotebook.h" />
     <ClInclude Include="..\..\radiant\ui\mainframe\TopLevelFrame.h" />
     <ClInclude Include="..\..\radiant\ui\mainframe\ViewMenu.h" />
