@@ -11,6 +11,13 @@
 #include "scenelib.h"
 #include "algorithm/Primitives.h"
 #include "algorithm/View.h"
+#include "render/RenderableGeometry.h"
+#include "render/View.h"
+#include "registry/registry.h"
+#include "selectionlib.h"
+#include "Rectangle.h"
+#include "icommandsystem.h"
+#include "iundo.h"
 
 namespace test
 {
@@ -540,6 +547,458 @@ TEST_F(RenderSystemTest, SceneRenderResetsTextureMatrices)
     }
 
     glActiveTexture(GL_TEXTURE0);
+}
+
+constexpr RenderStateFlags OrthoRenderFlags = RENDER_VERTEX_COLOUR | RENDER_BLEND | RENDER_LINE_SMOOTH | RENDER_POINT_SMOOTH | RENDER_POINT_HANDLES;
+
+constexpr int HandleViewSize = 32;
+
+class RenderableHandle :
+    public render::RenderableGeometry
+{
+private:
+    Vector3 _position;
+
+public:
+    RenderableHandle(const Vector3& position) :
+        _position(position)
+    {}
+
+protected:
+    void updateGeometry() override
+    {
+        std::vector<render::RenderVertex> vertices{ render::RenderVertex(_position, { 0, 0, 0 }, { 0, 0 }, { 0, 0, 1, 1 }) };
+        updateGeometryWithData(render::GeometryType::Points, vertices, { 0 });
+    }
+};
+
+class HandlePixels
+{
+private:
+    std::vector<unsigned char> _pixels;
+
+public:
+    std::vector<Vector3> hovered;
+
+    HandlePixels(std::vector<unsigned char> pixels, std::vector<Vector3> hoveredHandles) :
+        _pixels(std::move(pixels)),
+        hovered(std::move(hoveredHandles))
+    {}
+
+    Vector3 at(int x, int y) const
+    {
+        auto offset = (y * HandleViewSize + x) * 4;
+        return Vector3(_pixels[offset], _pixels[offset + 1], _pixels[offset + 2]);
+    }
+};
+
+class OffscreenTarget
+{
+private:
+    GLuint _framebuffer = 0;
+    GLuint _colourBuffer = 0;
+
+public:
+    OffscreenTarget(int width, int height)
+    {
+        glGenFramebuffers(1, &_framebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, _framebuffer);
+        glGenRenderbuffers(1, &_colourBuffer);
+        glBindRenderbuffer(GL_RENDERBUFFER, _colourBuffer);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, _colourBuffer);
+        glViewport(0, 0, width, height);
+    }
+
+    ~OffscreenTarget()
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDeleteRenderbuffers(1, &_colourBuffer);
+        glDeleteFramebuffers(1, &_framebuffer);
+    }
+};
+
+HandlePixels renderHandle(render::View& view, const Vector3& position = Vector3(0, 0, 0),
+    BuiltInShaderType shaderType = BuiltInShaderType::BigPoint)
+{
+    OffscreenTarget target(HandleViewSize, HandleViewSize);
+
+    glClearColor(64 / 255.0f, 64 / 255.0f, 64 / 255.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    view.construct(Matrix4::getIdentity(), Matrix4::getIdentity(), HandleViewSize, HandleViewSize);
+
+    registry::setValue("user/ui/renderingQuality/vertexPointSize", 8);
+    registry::setValue("user/ui/selectionEpsilon", 8.0f);
+
+    RenderableHandle handle(position);
+    handle.update(GlobalRenderSystem().capture(shaderType));
+
+    GlobalRenderSystem().startFrame();
+    GlobalRenderSystem().renderFullBrightScene(RenderViewType::OrthoView, OrthoRenderFlags, view);
+    GlobalRenderSystem().endFrame();
+
+    std::vector<unsigned char> pixels(HandleViewSize * HandleViewSize * 4);
+    glReadPixels(0, 0, HandleViewSize, HandleViewSize, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+
+    auto hovered = GlobalRenderSystem().getHoveredHandles(view);
+
+    handle.clear();
+
+    return HandlePixels(std::move(pixels), std::move(hovered));
+}
+
+const Vector3 HandleBackground(64, 64, 64);
+const Vector3 HandleOutline(0, 0, 0);
+const Vector3 HandleFill(0, 0, 255);
+
+TEST_F(RenderSystemTest, HandleIsSquareWithOutline)
+{
+    render::View view;
+    auto pixels = renderHandle(view);
+
+    EXPECT_EQ(pixels.at(11, 16), HandleBackground);
+    EXPECT_EQ(pixels.at(12, 16), HandleOutline);
+    EXPECT_EQ(pixels.at(12, 12), HandleOutline);
+    EXPECT_EQ(pixels.at(19, 19), HandleOutline);
+    EXPECT_EQ(pixels.at(13, 13), HandleFill);
+    EXPECT_EQ(pixels.at(16, 16), HandleFill);
+    EXPECT_EQ(pixels.at(18, 18), HandleFill);
+    EXPECT_EQ(pixels.at(20, 16), HandleBackground);
+}
+
+TEST_F(RenderSystemTest, HandleIsRoundWhenSmoothPointsAreEnabled)
+{
+    registry::setValue("user/ui/renderingQuality/vertexPointSmooth", true);
+
+    render::View view;
+    auto pixels = renderHandle(view);
+
+    EXPECT_EQ(pixels.at(12, 12), HandleBackground);
+    EXPECT_EQ(pixels.at(19, 19), HandleBackground);
+    EXPECT_EQ(pixels.at(11, 16), HandleBackground);
+    EXPECT_EQ(pixels.at(16, 16), HandleFill);
+    EXPECT_LT(pixels.at(12, 16).x(), 16);
+    EXPECT_LT(pixels.at(12, 16).z(), 64);
+    EXPECT_GT(pixels.at(13, 13).x(), 0);
+    EXPECT_LT(pixels.at(13, 13).x(), 64);
+}
+
+void expectHoveredFill(const Vector3& pixel)
+{
+    EXPECT_NEAR(pixel.x(), 128, 1);
+    EXPECT_NEAR(pixel.y(), 128, 1);
+    EXPECT_EQ(pixel.z(), 255);
+}
+
+TEST_F(RenderSystemTest, HandleUnderPointerGrowsAndBrightens)
+{
+    render::View view;
+    view.setPointer(Vector2(0.2, -0.2));
+    auto pixels = renderHandle(view);
+
+    EXPECT_EQ(pixels.at(9, 16), HandleBackground);
+    EXPECT_EQ(pixels.at(10, 16), HandleOutline);
+    EXPECT_EQ(pixels.at(10, 10), HandleOutline);
+    EXPECT_EQ(pixels.at(21, 21), HandleOutline);
+    expectHoveredFill(pixels.at(11, 11));
+    expectHoveredFill(pixels.at(16, 16));
+    expectHoveredFill(pixels.at(20, 20));
+    EXPECT_EQ(pixels.at(22, 16), HandleBackground);
+}
+
+TEST_F(RenderSystemTest, HandleOutsidePointerRadiusIsNotHovered)
+{
+    render::View view;
+    view.setPointer(Vector2(0.3, 0));
+    auto pixels = renderHandle(view);
+
+    EXPECT_EQ(pixels.at(11, 16), HandleBackground);
+    EXPECT_EQ(pixels.at(12, 16), HandleOutline);
+    EXPECT_EQ(pixels.at(16, 16), HandleFill);
+    EXPECT_EQ(pixels.at(20, 16), HandleBackground);
+}
+
+TEST_F(RenderSystemTest, HandleOffPixelGridHasFullOutline)
+{
+    render::View view;
+    auto pixels = renderHandle(view, Vector3(0.5 / HandleViewSize, 1.0 / HandleViewSize, 0));
+
+    EXPECT_EQ(pixels.at(16, 12), HandleBackground);
+    EXPECT_EQ(pixels.at(16, 13), HandleOutline);
+    EXPECT_EQ(pixels.at(16, 14), HandleFill);
+    EXPECT_EQ(pixels.at(16, 19), HandleFill);
+    EXPECT_EQ(pixels.at(16, 20), HandleOutline);
+    EXPECT_EQ(pixels.at(16, 21), HandleBackground);
+    EXPECT_EQ(pixels.at(12, 16), HandleOutline);
+    EXPECT_EQ(pixels.at(13, 16), HandleFill);
+    EXPECT_EQ(pixels.at(18, 16), HandleFill);
+    EXPECT_EQ(pixels.at(19, 16), HandleOutline);
+}
+
+TEST_F(RenderSystemTest, LightingModeCanBeEnabledAfterHandleProgramWasCreated)
+{
+    render::View view;
+    renderHandle(view);
+
+    EXPECT_NO_THROW(GlobalRenderSystem().setShaderProgram(RenderSystem::SHADER_PROGRAM_INTERACTION));
+
+    auto worldspawn = GlobalMapModule().findOrInsertWorldspawn();
+    algorithm::createCubicBrush(worldspawn, Vector3(0, 0, 0), "textures/numbers/1");
+
+    EXPECT_NO_THROW(GlobalRenderSystem().capture("textures/numbers/1"));
+
+    GlobalRenderSystem().setShaderProgram(RenderSystem::SHADER_PROGRAM_NONE);
+}
+
+TEST_F(RenderSystemTest, HoveredHandlesAreFoundWithoutRendering)
+{
+    registry::setValue("user/ui/selectionEpsilon", 8.0f);
+
+    render::View view;
+    view.construct(Matrix4::getIdentity(), Matrix4::getIdentity(), HandleViewSize, HandleViewSize);
+
+    RenderableHandle handle(Vector3(0, 0, 0));
+    handle.update(GlobalRenderSystem().capture(BuiltInShaderType::BigPoint));
+
+    EXPECT_TRUE(GlobalRenderSystem().getHoveredHandles(view).empty());
+
+    view.setPointer(Vector2(0.2, -0.2));
+    EXPECT_EQ(GlobalRenderSystem().getHoveredHandles(view), std::vector<Vector3>{ Vector3(0, 0, 0) });
+
+    view.setPointer(Vector2(0.3, 0));
+    EXPECT_TRUE(GlobalRenderSystem().getHoveredHandles(view).empty());
+
+    handle.hide();
+    view.setPointer(Vector2(0, 0));
+    EXPECT_TRUE(GlobalRenderSystem().getHoveredHandles(view).empty());
+}
+
+TEST_F(RenderSystemTest, HoveredHandlesMatchRenderedHover)
+{
+    for (int halfPixels = 0; halfPixels <= 12; ++halfPixels)
+    {
+        render::View view;
+        view.setPointer(Vector2(halfPixels / 32.0, 0));
+        auto pixels = renderHandle(view);
+
+        bool renderedHover = pixels.at(16, 16) != HandleFill;
+
+        EXPECT_EQ(!pixels.hovered.empty(), renderedHover) << "Pointer offset " << halfPixels / 2.0 << " pixels";
+    }
+}
+
+TEST_F(RenderSystemTest, MarkerUnderPointerIsNotHovered)
+{
+    render::View view;
+    view.setPointer(Vector2(0, 0));
+    auto pixels = renderHandle(view, Vector3(0, 0, 0), BuiltInShaderType::BigMarkerPoint);
+
+    EXPECT_EQ(pixels.at(11, 16), HandleBackground);
+    EXPECT_EQ(pixels.at(12, 16), HandleOutline);
+    EXPECT_EQ(pixels.at(16, 16), HandleFill);
+    EXPECT_EQ(pixels.at(19, 16), HandleOutline);
+    EXPECT_EQ(pixels.at(20, 16), HandleBackground);
+    EXPECT_TRUE(pixels.hovered.empty());
+}
+
+TEST_F(RenderSystemTest, HoveredFaceIsTintedInCameraView)
+{
+    auto brush = algorithm::createCubicBrush(GlobalMapModule().findOrInsertWorldspawn());
+
+    render::View view(true);
+    algorithm::constructCameraView(view, brush->worldAABB(), Vector3(0, 0, -1), Vector3(-90, 0, 0));
+
+    Node_setSelected(brush, true);
+    GlobalSelectionSystem().setSelectionMode(selection::SelectionMode::Component);
+    GlobalSelectionSystem().SetComponentMode(selection::ComponentSelectionMode::Face);
+
+    render::View scissored(view);
+    ConstructSelectionTest(scissored, selection::Rectangle::ConstructFromPoint(Vector2(0, 0),
+        Vector2(8.0 / algorithm::DeviceWidth, 8.0 / algorithm::DeviceHeight)));
+    SelectionVolume test(scissored);
+
+    render::CamRenderer::HighlightShaders shaders;
+    shaders.faceHoverShader = GlobalRenderSystem().capture(BuiltInShaderType::HoveredPolygonOverlay);
+    render::CamRenderer renderer(view, shaders);
+
+    OffscreenTarget target(algorithm::DeviceWidth, algorithm::DeviceHeight);
+
+    auto renderFace = [&]()
+    {
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        GlobalRenderSystem().startFrame();
+        renderer.prepare();
+        render::RenderableCollectionWalker::CollectRenderablesInScene(renderer, view);
+        GlobalRenderSystem().renderFullBrightScene(RenderViewType::Camera, CameraTexturedRenderFlags, view);
+        renderer.cleanup();
+        GlobalRenderSystem().endFrame();
+
+        std::vector<unsigned char> pixel(4);
+        glReadPixels(algorithm::DeviceWidth / 2 + 20, algorithm::DeviceHeight / 2 + 20, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        return Vector3(pixel[0], pixel[1], pixel[2]);
+    };
+
+    auto plain = renderFace();
+
+    GlobalSelectionSystem().updateHoveredComponents(test);
+    auto hovered = renderFace();
+
+    EXPECT_GT(hovered.x(), plain.x());
+    EXPECT_GT(hovered.y(), plain.y());
+    EXPECT_GT(hovered.z(), plain.z());
+}
+
+void renderOrthoFrame(render::View& view)
+{
+    render::CamRenderer::HighlightShaders shaders;
+    render::CamRenderer renderer(view, shaders);
+
+    GlobalRenderSystem().startFrame();
+    renderer.prepare();
+    render::RenderableCollectionWalker::CollectRenderablesInScene(renderer, view);
+    GlobalRenderSystem().renderFullBrightScene(RenderViewType::OrthoView, OrthoRenderFlags, view);
+    renderer.cleanup();
+    GlobalRenderSystem().endFrame();
+}
+
+bool hasHandleAt(render::View& view, const Vector3& position)
+{
+    auto projected = view.GetViewProjection().transform(Vector4(position, 1));
+    view.setPointer(Vector2(projected.x() / projected.w(), projected.y() / projected.w()));
+
+    auto hovered = GlobalRenderSystem().getHoveredHandles(view);
+    return std::find(hovered.begin(), hovered.end(), position) != hovered.end();
+}
+
+TEST_F(RenderSystemTest, SelectedFaceHandleFollowsUndo)
+{
+    auto brush = algorithm::createCubicBrush(GlobalMapModule().findOrInsertWorldspawn());
+
+    render::View view;
+    algorithm::constructCenteredOrthoview(view, brush->worldAABB().getOrigin());
+
+    Node_setSelected(brush, true);
+    GlobalSelectionSystem().setSelectionMode(selection::SelectionMode::Component);
+    GlobalSelectionSystem().SetComponentMode(selection::ComponentSelectionMode::Face);
+
+    render::View scissored(view);
+    ConstructSelectionTest(scissored, selection::Rectangle::ConstructFromPoint(Vector2(64.0 / 320, 0),
+        Vector2(8.0 / algorithm::DeviceWidth, 8.0 / algorithm::DeviceHeight)));
+    SelectionVolume test(scissored);
+    GlobalSelectionSystem().selectPoint(test, selection::SelectionSystem::eReplace, true);
+    renderOrthoFrame(view);
+
+    GlobalCommandSystem().executeCommand("MoveSelection", cmd::Argument(Vector3(32, 0, 0)));
+    renderOrthoFrame(view);
+    EXPECT_TRUE(hasHandleAt(view, Vector3(96, 0, 0)));
+
+    GlobalUndoSystem().undo();
+    renderOrthoFrame(view);
+    EXPECT_TRUE(hasHandleAt(view, Vector3(64, 0, 0)));
+    EXPECT_FALSE(hasHandleAt(view, Vector3(96, 0, 0)));
+}
+
+class RenderableDiagonalLine :
+    public render::RenderableGeometry
+{
+protected:
+    void updateGeometry() override
+    {
+        std::vector<render::RenderVertex> vertices
+        {
+            render::RenderVertex({ -0.8, -0.3, 0 }, { 0, 0, 0 }, { 0, 0 }, { 1, 1, 1, 1 }),
+            render::RenderVertex({ 0.8, 0.3, 0 }, { 0, 0, 0 }, { 0, 0 }, { 1, 1, 1, 1 })
+        };
+        updateGeometryWithData(render::GeometryType::Lines, vertices, { 0, 1 });
+    }
+};
+
+TEST_F(RenderSystemTest, HoveredEdgeIsAntialiased)
+{
+    for (auto viewType : { RenderViewType::OrthoView, RenderViewType::Camera })
+    {
+        OffscreenTarget target(HandleViewSize, HandleViewSize);
+
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        render::View view;
+        view.construct(Matrix4::getIdentity(), Matrix4::getIdentity(), HandleViewSize, HandleViewSize);
+
+        RenderableDiagonalLine line;
+        line.update(GlobalRenderSystem().capture(BuiltInShaderType::HoveredEdge));
+
+        GlobalRenderSystem().startFrame();
+        GlobalRenderSystem().renderFullBrightScene(viewType, OrthoRenderFlags, view);
+        GlobalRenderSystem().endFrame();
+
+        std::vector<unsigned char> pixels(HandleViewSize * HandleViewSize * 4);
+        glReadPixels(0, 0, HandleViewSize, HandleViewSize, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+
+        line.clear();
+
+        int solid = 0;
+        int partial = 0;
+
+        for (std::size_t i = 0; i < pixels.size(); i += 4)
+        {
+            if (pixels[i] == 255)
+            {
+                ++solid;
+            }
+            else if (pixels[i] > 0)
+            {
+                ++partial;
+            }
+        }
+
+        EXPECT_GT(solid, 0);
+        EXPECT_GT(partial, 0);
+    }
+}
+
+TEST_F(RenderSystemTest, HoveredEdgeIsDrawnAsBrightLine)
+{
+    auto brush = algorithm::createCubicBrush(GlobalMapModule().findOrInsertWorldspawn());
+
+    render::View view;
+    algorithm::constructCenteredOrthoview(view, brush->worldAABB().getOrigin());
+
+    Node_setSelected(brush, true);
+    GlobalSelectionSystem().setSelectionMode(selection::SelectionMode::Component);
+    GlobalSelectionSystem().SetComponentMode(selection::ComponentSelectionMode::Edge);
+
+    OffscreenTarget target(algorithm::DeviceWidth, algorithm::DeviceHeight);
+
+    auto renderEdge = [&]()
+    {
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        renderOrthoFrame(view);
+
+        std::vector<unsigned char> pixel(4);
+        glReadPixels(algorithm::DeviceWidth / 2 + 32, algorithm::DeviceHeight / 2 + 64, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        return Vector3(pixel[0], pixel[1], pixel[2]);
+    };
+
+    auto plain = renderEdge();
+
+    render::View scissored(view);
+    ConstructSelectionTest(scissored, selection::Rectangle::ConstructFromPoint(Vector2(32.0 / 320, 64.0 / 320),
+        Vector2(8.0 / algorithm::DeviceWidth, 8.0 / algorithm::DeviceHeight)));
+    SelectionVolume test(scissored);
+    GlobalSelectionSystem().updateHoveredComponents(test);
+    auto hovered = renderEdge();
+
+    GlobalSelectionSystem().clearHoveredComponents();
+    auto cleared = renderEdge();
+
+    EXPECT_NE(plain, Vector3(255, 255, 255));
+    EXPECT_EQ(hovered, Vector3(255, 255, 255));
+    EXPECT_EQ(cleared, plain);
 }
 
 constexpr RenderStateFlags CameraLightingRenderFlags = RENDER_DEPTHTEST | RENDER_MASKCOLOUR |

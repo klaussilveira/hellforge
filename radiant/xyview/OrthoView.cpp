@@ -121,6 +121,7 @@ OrthoView::OrthoView(wxWindow* parent, XYWndManager& owner)
 
     _wxGLWidget->Bind(wxEVT_MOUSEWHEEL, &OrthoView::onGLWindowScroll, this);
     _wxGLWidget->Bind(wxEVT_MOTION, &OrthoView::onGLMouseMove, this);
+    _wxGLWidget->Bind(wxEVT_LEAVE_WINDOW, &OrthoView::onGLMouseLeave, this);
 
     _wxGLWidget->Bind(wxEVT_LEFT_DOWN, &OrthoView::onGLMouseButtonPress, this);
     _wxGLWidget->Bind(wxEVT_LEFT_DCLICK, &OrthoView::onGLMouseButtonPress, this);
@@ -520,7 +521,15 @@ void OrthoView::handleGLMouseMotion(int x, int y, unsigned int state, bool isDel
         true // force UI update
     );
 
-	if (GlobalXYWnd().showCrossHairs())
+    if (!isDelta)
+    {
+        _view.setPointer(window_to_normalised_device(Vector2(x, y), _width, _height));
+    }
+
+    bool handlesChanged = updateHoveredHandles();
+    bool componentsChanged = updateHoveredComponents();
+
+	if (GlobalXYWnd().showCrossHairs() || handlesChanged || componentsChanged)
 	{
 		queueDraw();
 	}
@@ -1466,11 +1475,16 @@ void OrthoView::draw()
 
     glLoadMatrixd(_modelView);
 
-    unsigned int flagsMask = RENDER_VERTEX_COLOUR | RENDER_BLEND | RENDER_POINT_SMOOTH;
+    unsigned int flagsMask = RENDER_VERTEX_COLOUR | RENDER_BLEND | RENDER_LINE_SMOOTH | RENDER_POINT_SMOOTH | RENDER_POINT_HANDLES;
 
     if (!getCameraSettings()->solidSelectionBoxes())
     {
         flagsMask |= RENDER_LINESTIPPLE;
+    }
+
+    if (_view.getPointer())
+    {
+        updateHoveredComponents();
     }
 
     {
@@ -1492,6 +1506,8 @@ void OrthoView::draw()
 
         // Second pass (GL calls)
         renderer.render(_modelView, _projection, _view);
+
+        updateHoveredHandles();
 
         GlobalRenderSystem().endFrame();
     }
@@ -1807,6 +1823,45 @@ void OrthoView::onGLMouseMove(wxMouseEvent& ev)
     MouseToolHandler::onGLMouseMove(ev);
 
     handleGLMouseMotion(ev.GetX(), ev.GetY(), wxutil::MouseButton::GetStateForMouseEvent(ev), false);
+}
+
+void OrthoView::onGLMouseLeave(wxMouseEvent& ev)
+{
+    _view.setPointer(std::nullopt);
+
+    bool handlesChanged = updateHoveredHandles();
+    bool componentsChanged = updateHoveredComponents();
+
+    if (handlesChanged || componentsChanged)
+    {
+        queueDraw();
+    }
+}
+
+bool OrthoView::updateHoveredHandles()
+{
+    auto hovered = GlobalRenderSystem().getHoveredHandles(_view);
+
+    if (hovered == _hoveredHandles)
+    {
+        return false;
+    }
+
+    _hoveredHandles = std::move(hovered);
+    return true;
+}
+
+bool OrthoView::updateHoveredComponents()
+{
+    auto pointer = _view.getPointer();
+
+    if (!pointer)
+    {
+        return GlobalSelectionSystem().clearHoveredComponents();
+    }
+
+    auto test = createSelectionTestForPoint(*pointer);
+    return GlobalSelectionSystem().updateHoveredComponents(*test);
 }
 
 MouseTool::Result OrthoView::processMouseDownEvent(const MouseToolPtr& tool, const Vector2& point)

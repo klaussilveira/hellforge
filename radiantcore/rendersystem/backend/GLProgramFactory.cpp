@@ -7,6 +7,7 @@
 #include "glprogram/ShadowMapProgram.h"
 #include "glprogram/RegularStageProgram.h"
 #include "glprogram/BlendLightProgram.h"
+#include "glprogram/HandleProgram.h"
 
 #include "irender.h"
 #include "itextstream.h"
@@ -59,7 +60,7 @@ GLProgram* GLProgramFactory::getProgram(const std::string& vertexProgramFilename
 // Realise the program factory.
 void GLProgramFactory::realise()
 {
-    if (!_builtInPrograms.empty()) {
+    if (_builtInPrograms.count(ShaderProgram::Interaction) > 0) {
         return;
     }
 
@@ -70,6 +71,17 @@ void GLProgramFactory::realise()
     _builtInPrograms[ShaderProgram::ShadowMap] = std::make_shared<ShadowMapProgram>();
     _builtInPrograms[ShaderProgram::RegularStage] = std::make_shared<RegularStageProgram>();
     _builtInPrograms[ShaderProgram::BlendLight] = std::make_shared<BlendLightProgram>();
+}
+
+void GLProgramFactory::realiseHandleProgram()
+{
+    if (_builtInPrograms.count(ShaderProgram::Handle) > 0)
+    {
+        return;
+    }
+
+    _builtInPrograms[ShaderProgram::Handle] = std::make_shared<HandleProgram>(true);
+    _builtInPrograms[ShaderProgram::HandleMarker] = std::make_shared<HandleProgram>(false);
 }
 
 // Unrealise the program factory.

@@ -173,7 +173,7 @@ void WallCursorPreview::onPreRender(const VolumeTest& volume)
 
         if (!_cameraPointShader)
         {
-            _cameraPointShader = renderSystem->capture(BuiltInShaderType::BigPoint);
+            _cameraPointShader = renderSystem->capture(BuiltInShaderType::BigMarkerPoint);
         }
 
         if (!_cameraGhostShader)
@@ -210,7 +210,7 @@ void WallCursorPreview::onPreRender(const VolumeTest& volume)
 
         if (!_orthoPointShader)
         {
-            _orthoPointShader = renderSystem->capture(BuiltInShaderType::BigPoint);
+            _orthoPointShader = renderSystem->capture(BuiltInShaderType::BigMarkerPoint);
         }
 
         if (!_orthoGhostShader)

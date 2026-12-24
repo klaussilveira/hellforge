@@ -50,6 +50,7 @@ class BrushNode final :
 	std::vector<std::unique_ptr<BrushClipPlane>> _cutPlanes;
 
 	ShaderPtr _pointShader;
+	ShaderPtr _hoveredEdgeShader;
     ShaderPtr _inactiveWireShader;
 
 	// TRUE if any of the FaceInstance's component selection got changed or transformed
@@ -62,6 +63,7 @@ class BrushNode final :
     bool _untransformedOriginChanged;
 
     brush::RenderableBrushVertices _renderableVertices;
+    brush::RenderableHoveredEdges _renderableHoveredEdges;
 
     bool _facesNeedRenderableUpdate;
 

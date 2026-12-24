@@ -135,6 +135,10 @@ public:
 
   virtual void setSelectedAllComponents(bool selected) = 0;
 
+    virtual bool updateHoveredComponents(SelectionTest& test) = 0;
+    virtual bool clearHoveredComponents() = 0;
+    virtual bool isHoveredComponent(const ISelectable& selectable) const = 0;
+
     /**
      * @brief Visitor interface for the selection system.
      *

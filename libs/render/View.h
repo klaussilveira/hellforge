@@ -47,6 +47,8 @@ private:
 
 	bool _fill;
 
+	std::optional<Vector2> _pointer;
+
 #ifdef DEBUG_CULLING
 	int _count_planes;
 	int _count_oriented_planes;
@@ -194,6 +196,16 @@ public:
 #endif
 
 		return stats;
+	}
+
+	std::optional<Vector2> getPointer() const override
+	{
+		return _pointer;
+	}
+
+	void setPointer(const std::optional<Vector2>& pointer)
+	{
+		_pointer = pointer;
 	}
 
 	void resetCullStats()

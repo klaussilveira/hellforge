@@ -69,6 +69,11 @@ public:
     {
         return {};
     }
+
+    std::optional<Vector2> getPointer() const override
+    {
+        return std::nullopt;
+    }
 };
 
 }

@@ -14,8 +14,11 @@
 #include "backend/LightingModeRenderer.h"
 #include "backend/FullBrightRenderer.h"
 #include "backend/ObjectRenderer.h"
+#include "backend/glprogram/HandleProgram.h"
 #include "debugging/debugging.h"
 
+#include <algorithm>
+#include <cmath>
 #include <functional>
 
 namespace render
@@ -164,6 +167,43 @@ IRenderResult::Ptr OpenGLRenderSystem::renderLitScene(RenderStateFlags globalFla
     const IRenderView& view)
 {
     return render(*_lightingModeRenderer, globalFlagsMask, view);
+}
+
+std::vector<Vector3> OpenGLRenderSystem::getHoveredHandles(const IRenderView& view)
+{
+    std::vector<Vector3> hovered;
+
+    auto pointer = view.getPointer();
+    auto shader = _shaders.find(BuiltInShader::GetNameForType(BuiltInShaderType::BigPoint));
+
+    if (!pointer || shader == _shaders.end())
+    {
+        return hovered;
+    }
+
+    auto radius = getHandleHoverRadius();
+    const auto& viewProjection = view.GetViewProjection();
+    const auto& viewport = view.GetViewport();
+
+    shader->second->foreachVisiblePoint([&](const Vector3f& point)
+    {
+        auto clip = viewProjection.transform(Vector4(point.x(), point.y(), point.z(), 1));
+
+        if (clip.w() <= 0)
+        {
+            return;
+        }
+
+        auto distanceX = std::abs(clip.x() / clip.w() - pointer->x()) * viewport[0];
+        auto distanceY = std::abs(clip.y() / clip.w() - pointer->y()) * viewport[5];
+
+        if (std::max(distanceX, distanceY) <= radius)
+        {
+            hovered.emplace_back(point.x(), point.y(), point.z());
+        }
+    });
+
+    return hovered;
 }
 
 IRenderResult::Ptr OpenGLRenderSystem::render(SceneRenderer& renderer, RenderStateFlags globalFlagsMask, const IRenderView& view)

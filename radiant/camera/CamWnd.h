@@ -68,6 +68,8 @@ private:
 
     render::View _view;
 
+    std::vector<Vector3> _hoveredHandles;
+
     // The contained camera
     camera::ICameraView::Ptr _camera;
 
@@ -283,6 +285,8 @@ private:
     void onGLMouseButtonRelease(wxMouseEvent& ev);
     void onGLMouseMove(wxMouseEvent& ev);
     void onGLMouseLeave(wxMouseEvent& ev);
+    bool updateHoveredHandles();
+    bool updateHoveredComponents();
 
     // Mouse motion callback used in freelook mode only, processes deltas
     void handleGLMouseMoveFreeMoveDelta(int x, int y, unsigned int state);

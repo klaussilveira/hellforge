@@ -4,6 +4,7 @@
 #include "ibrush.h"
 #include "irenderable.h"
 #include "iscenegraph.h"
+#include "iselection.h"
 
 #include "math/Frustum.h"
 #include <functional>
@@ -89,6 +90,11 @@ bool FaceInstance::selectedEdges() const {
 
 bool FaceInstance::isSelected() const {
 	return m_selectable.isSelected();
+}
+
+bool FaceInstance::isHovered() const
+{
+	return GlobalSelectionSystem().isHoveredComponent(m_selectable);
 }
 
 bool FaceInstance::selectedComponents() const

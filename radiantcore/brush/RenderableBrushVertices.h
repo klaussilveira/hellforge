@@ -51,4 +51,51 @@ protected:
     void updateGeometry() override;
 };
 
+class RenderableHoveredEdges :
+    public render::RenderableGeometry
+{
+private:
+    std::vector<Vector3> _points;
+    bool _updateNeeded = true;
+
+public:
+    void queueUpdate()
+    {
+        _updateNeeded = true;
+    }
+
+    void setPoints(std::vector<Vector3> points)
+    {
+        if (points == _points)
+        {
+            return;
+        }
+
+        _points = std::move(points);
+        queueUpdate();
+    }
+
+protected:
+    void updateGeometry() override
+    {
+        if (!_updateNeeded)
+        {
+            return;
+        }
+
+        _updateNeeded = false;
+
+        std::vector<render::RenderVertex> vertices;
+        std::vector<unsigned int> indices;
+
+        for (unsigned int i = 0; i < _points.size(); ++i)
+        {
+            vertices.push_back(render::RenderVertex(_points[i], { 0, 0, 0 }, { 0, 0 }, { 1, 1, 1, 1 }));
+            indices.push_back(i);
+        }
+
+        updateGeometryWithData(render::GeometryType::Lines, vertices, indices);
+    }
+};
+
 }

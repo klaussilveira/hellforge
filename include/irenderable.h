@@ -61,6 +61,7 @@ public:
             MergeActionRemove   = 1 << 5, /// Highlight as merge action that is removing something
             MergeActionChange   = 1 << 6, /// Highlight as merge action that is changing something
             MergeActionConflict = 1 << 7, /// Highlight as merge action conflict
+            HoveredFaces        = 1 << 8,
         };
     };
 

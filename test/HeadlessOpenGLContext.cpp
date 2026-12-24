@@ -226,6 +226,9 @@ public:
 
 	~HeadlessOpenGLContext()
 	{
+		auto glxmakecurrent = (PFNGLXMAKECONTEXTCURRENTPROC)glXGetProcAddress((GLubyte*)"glXMakeContextCurrent");
+		glxmakecurrent(_display, None, None, nullptr);
+
 		if (_pixelBuffer)
 		{
 			auto glxdestroypixelbuffer = (PFNGLXDESTROYPBUFFERPROC)glXGetProcAddress((GLubyte*)"glXDestroyPbuffer");

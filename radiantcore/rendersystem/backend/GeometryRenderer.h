@@ -3,6 +3,7 @@
 #include "igeometryrenderer.h"
 #include "igeometrystore.h"
 #include "iobjectrenderer.h"
+#include <functional>
 
 namespace render
 {
@@ -139,6 +140,21 @@ public:
 
         // Upload the new vertex and index data
         _store.updateData(slotInfo.storageHandle, vertices, indices);
+    }
+
+    void foreachVisiblePoint(const std::function<void(const Vector3f&)>& visit) const
+    {
+        const auto& group = _groups.at(GetGroupIndexForIndexType(GeometryType::Points));
+
+        for (auto storageHandle : group.visibleStorageHandles)
+        {
+            auto addresses = _store.getBufferAddresses(storageHandle);
+
+            for (std::size_t i = 0; i < addresses.indexCount; ++i)
+            {
+                visit(addresses.clientBufferStart[addresses.firstVertex + addresses.clientFirstIndex[i]].vertex);
+            }
+        }
     }
 
     AABB getGeometryBounds(Slot slot) const override

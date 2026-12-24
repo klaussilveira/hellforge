@@ -2,6 +2,7 @@
 #define EDGEINSTANCE_H_
 
 #include "FaceInstance.h"
+#include "iselection.h"
 
 class EdgeInstance : public ISelectable {
 	FaceInstances& m_faceInstances;
@@ -56,6 +57,22 @@ public:
 		if (best.isValid()) {
 			selector.addWithIntersection(*this, best);
 		}
+	}
+
+	void testSelectLine(Selector& selector, SelectionTest& test) {
+		SelectionIntersection best;
+		m_edge->testSelectLine(test, best);
+		if (best.isValid()) {
+			selector.addWithIntersection(*this, best);
+		}
+	}
+
+	std::pair<Vector3, Vector3> getEndPoints() const {
+		return m_edge->getEndPoints();
+	}
+
+	bool isHovered() const {
+		return GlobalSelectionSystem().isHoveredComponent(*this);
 	}
 };
 

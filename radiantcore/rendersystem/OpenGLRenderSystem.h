@@ -91,6 +91,7 @@ public:
 
     IRenderResult::Ptr renderFullBrightScene(RenderViewType renderViewType, RenderStateFlags globalstate, const IRenderView& view) override;
     IRenderResult::Ptr renderLitScene(RenderStateFlags globalFlagsMask, const IRenderView& view) override;
+    std::vector<Vector3> getHoveredHandles(const IRenderView& view) override;
 	void realise() override;
 	void unrealise() override;
 
